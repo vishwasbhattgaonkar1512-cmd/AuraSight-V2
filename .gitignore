@@ -47,3 +47,10 @@ dev-dist/
 # QR Passport temporary test scripts
 run-qr-tests.js
 run-qr-tests.ts
+
+# Temporary AuraSight debug/test files - 2026-10-07
+/count-db.cjs
+/expose-db.cjs
+/screenshot-firewall.cjs
+/screenshot-firewall2.cjs
+/src/ml_engines/xaiEngine.js.bak

@@ -66,3 +66,6 @@ export const db = new AuraSightDatabase();
 
 
 
+
+// @ts-ignore
+if (typeof window !== "undefined") window.__db = db;
