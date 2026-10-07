@@ -1,0 +1,49 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# AuraSight temporary test/debug artifacts
+add-skin-heuristic.cjs
+check-*.cjs
+fix-*.cjs
+generate-icons.cjs
+remove-ref.cjs
+run-browser-test.cjs
+run-face-test.cjs
+run-offline-test.cjs
+test-*.cjs
+update-*.cjs
+test_*.png
+
+# Local Vite development output
+dev-dist/
+
+# Environment/secrets
+.env
+.env.*
+!.env.example
+
+# QR Passport temporary test scripts
+run-qr-tests.js
+run-qr-tests.ts

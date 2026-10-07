@@ -1,0 +1,51 @@
+import { StrictMode, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import './index.css'
+
+import { FaceScreeningScreen } from './ui/screens/FaceScreeningScreen/FaceScreeningScreen'
+import { QRPassportScreen } from './ui/screens/QRPassportScreen/QRPassportScreen'
+import { QRScanScreen } from './ui/screens/QRScanScreen/QRScanScreen'
+import { MotorTappingScreen } from './ui/screens/MotorTappingScreen/MotorTappingScreen'
+import { SpeechScreeningScreen } from './ui/screens/SpeechScreeningScreen/SpeechScreeningScreen'
+import { CognitiveScreeningScreen } from './ui/screens/CognitiveScreeningScreen/CognitiveScreeningScreen'
+import { OCRScreeningScreen } from './ui/screens/OCRScreeningScreen/OCRScreeningScreen'
+import { SkinScreeningScreen } from './ui/screens/SkinScreeningScreen/SkinScreeningScreen'
+import { GaitScreeningScreen } from './ui/screens/GaitScreeningScreen/GaitScreeningScreen'
+
+function App() {
+  const [route, setRoute] = useState<'face' | 'share' | 'scan' | 'motor' | 'speech' | 'cognitive' | 'ocr' | 'skin' | 'gait'>('share');
+  
+  const navStyle = { padding: '10px 20px', background: '#333', color: 'white', border: 'none', cursor: 'pointer', marginRight: '5px' };
+  
+  return (
+    <div style={{ background: '#f0f0f0', minHeight: '100vh' }}>
+       <div style={{ padding: '10px', background: '#222', textAlign: 'center' }}>
+          <button style={navStyle} onClick={() => setRoute('face')}>Face Screening</button>
+          <button style={navStyle} onClick={() => setRoute('share')}>Share QR</button>
+          <button style={navStyle} onClick={() => setRoute('scan')}>Scan QR</button>
+          <button style={navStyle} onClick={() => setRoute('motor')}>Motor Tapping</button>
+          <button style={navStyle} onClick={() => setRoute('speech')}>Speech Screening</button>
+          <button style={navStyle} onClick={() => setRoute('cognitive')}>Cognitive Screening</button>
+          <button style={navStyle} onClick={() => setRoute('ocr')}>Medical OCR</button>
+          <button style={navStyle} onClick={() => setRoute('skin')}>Skin Tracker</button>
+          <button style={navStyle} onClick={() => setRoute('gait')}>Gait Screening</button>
+       </div>
+       {route === 'face' && <FaceScreeningScreen />}
+       {route === 'share' && <QRPassportScreen />}
+       {route === 'scan' && <QRScanScreen />}
+       {route === 'motor' && <MotorTappingScreen />}
+       {route === 'speech' && <SpeechScreeningScreen />}
+       {route === 'cognitive' && <CognitiveScreeningScreen />}
+       {route === 'ocr' && <OCRScreeningScreen />}
+       {route === 'skin' && <SkinScreeningScreen />}
+       {route === 'gait' && <GaitScreeningScreen />}
+    </div>
+  )
+}
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+)
+
