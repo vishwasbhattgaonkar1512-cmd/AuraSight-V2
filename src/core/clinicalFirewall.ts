@@ -63,15 +63,19 @@ function deriveModuleVerdict(moduleId: string, row: any): ModuleVerdict {
 
   if (!row || row.qualityPassed === false) {
     verdict = 'insufficient';
-  } else if (row.trustTier === 'high') {
-    verdict = 'good';
-  } else if (row.trustTier === 'moderate') {
+  } else {
     const flags = (row.features || []).filter((f: any) =>
       f.id?.startsWith('is') && f.value === 1
     );
-    verdict = flags.length > 0 ? 'doctor' : 'watch';
-  } else {
-    verdict = 'doctor';
+    if (flags.length > 0) {
+      verdict = 'doctor';
+    } else if (row.trustTier === 'high') {
+      verdict = 'good';
+    } else if (row.trustTier === 'moderate') {
+      verdict = 'watch';
+    } else {
+      verdict = 'doctor';
+    }
   }
 
   const label = MODULE_LABELS[moduleId]?.[verdict] || `${moduleId} assessment completed`;

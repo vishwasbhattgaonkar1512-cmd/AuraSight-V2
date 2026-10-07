@@ -66,7 +66,7 @@ export function SkinScreeningScreen() {
         ctx.drawImage(img, 0, 0, c.width, c.height);
         const ratio = estimateSkinLikePixelRatio(c);
         if (ratio < 0.15) { // Provisional threshold
-          const errMsg = "This image doesn't appear to contain visible skin — please retake the photo";
+          const errMsg = "📷 No skin detected in this photo — please retake a clear photo of the skin area you want to check.";
           setStatusMsg(errMsg);
           
           const resultDoc = {
@@ -75,10 +75,16 @@ export function SkinScreeningScreen() {
             timestamp: Date.now(),
             qualityScore: 0,
             qualityPassed: false,
-            trustTier: 'none',
+            trustTier: 'insufficient',
             confidenceScore: 0,
-            explanation: `Pre-check failed: Insufficient skin-like pixels (ratio: ${ratio.toFixed(3)})`,
-            data: { features: [], rawClassification: null }
+            explanation: "This photo does not appear to contain visible skin. Please retake the photo of the skin area.",
+            data: { 
+              features: [
+                { id: 'notSkinDetected', value: 1, confidence: 90 },
+                { id: 'skinLikePixelRatio', value: ratio, confidence: 90 }
+              ], 
+              rawClassification: null 
+            }
           };
           const storage = new StorageRepository();
           await storage.saveResult(resultDoc as any);
