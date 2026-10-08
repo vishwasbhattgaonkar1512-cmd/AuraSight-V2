@@ -11,11 +11,10 @@ import { CognitiveScreeningScreen } from './ui/screens/CognitiveScreeningScreen/
 import { OCRScreeningScreen } from './ui/screens/OCRScreeningScreen/OCRScreeningScreen'
 import { SkinScreeningScreen } from './ui/screens/SkinScreeningScreen/SkinScreeningScreen'
 import { GaitScreeningScreen } from './ui/screens/GaitScreeningScreen/GaitScreeningScreen'
-import { XAIExplainerScreen } from './ui/screens/XAIExplainerScreen/XAIExplainerScreen'
 import { ResultsScreen } from './ui/screens/ResultsScreen/ResultsScreen'
 
 function App() {
-  const [route, setRoute] = useState<'results' | 'face' | 'share' | 'scan' | 'motor' | 'speech' | 'cognitive' | 'ocr' | 'skin' | 'gait' | 'xai'>('results');
+  const [route, setRoute] = useState<'results' | 'face' | 'share' | 'scan' | 'motor' | 'speech' | 'cognitive' | 'ocr' | 'skin' | 'gait'>('results');
   const [resultsRefreshKey, setResultsRefreshKey] = useState(0);
   
   const navStyle = { padding: '10px 20px', background: '#333', color: 'white', border: 'none', cursor: 'pointer', marginRight: '5px' };
@@ -33,7 +32,6 @@ function App() {
           <button style={navStyle} onClick={() => setRoute('ocr')}>Medical OCR</button>
           <button style={navStyle} onClick={() => setRoute('skin')}>Skin Tracker</button>
           <button style={navStyle} onClick={() => setRoute('gait')}>Gait Screening</button>
-          <button style={navStyle} onClick={() => setRoute('xai')}>AI Summary</button>
        </div>
        {route === 'results' && <ResultsScreen key={resultsRefreshKey} onNavigateToShareQR={() => setRoute('share')} />}
        {route === 'face' && <FaceScreeningScreen />}
@@ -45,8 +43,7 @@ function App() {
        {route === 'ocr' && <OCRScreeningScreen />}
        {route === 'skin' && <SkinScreeningScreen />}
        {route === 'gait' && <GaitScreeningScreen />}
-       {route === 'xai' && <XAIExplainerScreen />}
-    </div>
+       </div>
   )
 }
 
