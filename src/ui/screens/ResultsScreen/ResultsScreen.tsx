@@ -10,6 +10,16 @@ const VERDICT_STYLE: Record<VerdictLevel, { color: string; bg: string; icon: Rea
   insufficient: { color: 'var(--evidence-insufficient)', bg: 'rgba(107, 114, 128, 0.1)', icon: IconUnknown, overallText: 'Assessment Incomplete', tierText: 'Insufficient Data' }
 };
 
+const MODULE_TITLES: Record<string, string> = {
+  face: 'Face Check',
+  motor: 'Finger Tapping',
+  speech: 'Speech Check',
+  cognitive: 'Memory & Reaction',
+  gait: 'Walk Test',
+  skin: 'Skin Tracker',
+  ocr: 'Medical Report'
+};
+
 const MODULE_ICONS: Record<string, React.FC<any>> = {
   face: IconFace,
   motor: IconMotor,
@@ -84,18 +94,24 @@ export function ResultsScreen({
       {/* BIG HERO SECTION */}
       <div
         className="result-hero"
+        role="button"
+        tabIndex={0}
+        aria-label={`${displayOverallText}. Tap to hear summary`}
         onClick={() => speak(displayOverallText)}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); speak(displayOverallText); } }}
         style={{
           background: style.bg,
           border: `2px solid ${style.color}`,
           transform: animateIn ? 'scale(1)' : 'scale(0.85)',
           opacity: animateIn ? 1 : 0,
+          marginBottom: 'var(--space-xl)',
+          ['--bubble' as any]: style.color
         }}
       >
-        <div style={{ marginBottom: 'var(--space-md)' }}>
-          <HeroIcon size={80} color={style.color} />
+        <div className="hero-icon">
+          <HeroIcon size={64} color={style.color} strokeWidth={1.75} />
         </div>
-        <div style={{ fontSize: '28px', fontFamily: 'var(--font-heading)', fontWeight: 'bold', color: 'var(--text-heading)', textAlign: 'center', lineHeight: 1.3, padding: '0 var(--space-md)' }}>
+        <div style={{ fontSize: 'clamp(22px, 6.6vw, 28px)', fontFamily: 'var(--font-heading)', fontWeight: 'bold', color: 'var(--text-heading)', textAlign: 'center', lineHeight: 1.3, padding: '0 var(--space-md)' }}>
           {displayOverallText}
         </div>
         <div style={{ fontSize: '15px', color: 'var(--text-muted)', marginTop: 'var(--space-sm)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontWeight: 600 }}>
@@ -110,18 +126,26 @@ export function ResultsScreen({
             const cardStyle = VERDICT_STYLE[mv.verdict];
             const ModIcon = MODULE_ICONS[mv.moduleId] || IconOCR;
             return (
-              <div
-                className="module-card"
+              <button
+                type="button"
+                className="module-card res-card anim-fade-up"
                 key={mv.moduleId}
                 onClick={() => speak(mv.label)}
-                style={{ borderLeft: `8px solid ${cardStyle.color}` }}
+                aria-label={`${MODULE_TITLES[mv.moduleId] || mv.moduleId}: ${mv.label}. Tap to hear`}
+                style={{ borderLeft: `8px solid ${cardStyle.color}`, ['--bubble' as any]: cardStyle.color }}
               >
-                <ModIcon size={32} color={cardStyle.color} style={{ marginRight: '20px' }} />
-                <div style={{ fontSize: '18px', fontWeight: 600, flex: 1, color: 'var(--text-body)' }}>
-                  {mv.label}
-                </div>
-                <IconVolume size={20} color="var(--text-muted)" style={{ opacity: 0.6 }} />
-              </div>
+                <span className="icon-bubble">
+                  <ModIcon size={28} color="currentColor" />
+                </span>
+                <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  <span className="res-card-title">{MODULE_TITLES[mv.moduleId] || mv.moduleId}</span>
+                  <span className="res-card-text">{mv.label}</span>
+                </span>
+                <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                  <cardStyle.icon size={22} color={cardStyle.color} />
+                  <IconVolume size={16} color="var(--text-muted)" style={{ opacity: 0.7 }} />
+                </span>
+              </button>
             );
           })}
         </div>

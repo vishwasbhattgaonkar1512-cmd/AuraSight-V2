@@ -183,16 +183,42 @@ export function CognitiveScreeningScreen({ onProceed, isSequence }: { onProceed?
           <div className="card flex-col gap-md" style={{ marginBottom: 'var(--space-lg)', textAlign: 'center', alignItems: 'center' }}>
             <IconBrain size={40} color="var(--primary)" />
             <p style={{ color: 'var(--text-body)', fontSize: 17, lineHeight: 1.6 }}>A coloured square will appear. Tap the matching colour button below as fast as you can.</p>
+            <div className="flex-row gap-sm" aria-hidden="true">
+              <span style={{ width: 44, height: 44, borderRadius: 'var(--radius-md)', background: '#1565C0' }} />
+              <span style={{ width: 44, height: 44, borderRadius: 'var(--radius-md)', background: '#E65100' }} />
+            </div>
           </div>
           <div className="flex-center flex-1"><button className="btn-primary" onClick={startGame}><IconBrain size={22} />Start Test</button></div>
         </div>
       )}
       {testState === 'running' && (
-        <div className="flex-col flex-1" style={{ justifyContent: 'space-between' }}>
-          <div style={{ width: '100%', aspectRatio: '1', maxWidth: 260, maxHeight: 260, margin: '0 auto', borderRadius: 'var(--radius-xl)', background: currentColor === 'BLUE' ? '#1565C0' : currentColor === 'ORANGE' ? '#E65100' : 'var(--border)', boxShadow: currentColor ? 'var(--shadow-lg)' : 'none', transition: 'background 0.05s' }} />
-          <div className="flex-row gap-md" style={{ paddingBottom: 'var(--space-lg)' }}>
-            <button onPointerDown={() => handleTap('BLUE')} disabled={!currentColor} style={{ flex: 1, height: 100, background: '#1565C0', border: 'none', borderRadius: 'var(--radius-xl)', opacity: currentColor ? 1 : 0.35, cursor: currentColor ? 'pointer' : 'default', touchAction: 'none', boxShadow: currentColor ? '0 6px 20px rgba(21,101,192,0.45)' : 'none', transition: 'opacity 0.15s' }} aria-label="Blue" />
-            <button onPointerDown={() => handleTap('ORANGE')} disabled={!currentColor} style={{ flex: 1, height: 100, background: '#E65100', border: 'none', borderRadius: 'var(--radius-xl)', opacity: currentColor ? 1 : 0.35, cursor: currentColor ? 'pointer' : 'default', touchAction: 'none', boxShadow: currentColor ? '0 6px 20px rgba(230,81,0,0.45)' : 'none', transition: 'opacity 0.15s' }} aria-label="Orange" />
+        <div className="flex-col flex-1">
+          {/* Progress dots */}
+          <div className="cog-progress" role="progressbar" aria-valuemin={0} aria-valuemax={TOTAL_TRIALS} aria-valuenow={currentTrial}>
+            {Array.from({ length: TOTAL_TRIALS }, (_, i) => (
+              <span key={i} className={`cog-dot${i < currentTrial ? ' done' : i === currentTrial ? ' active' : ''}`} />
+            ))}
+          </div>
+
+          {/* Stage: the colour to match, in its own frame well away from the buttons */}
+          <div className="cog-stage">
+            <span className="cog-stage-label">{currentColor ? 'Match this colour' : 'Get ready…'}</span>
+            <div
+              className={`cog-swatch${currentColor ? '' : ' empty'}`}
+              style={{
+                background: currentColor === 'BLUE' ? '#1565C0' : currentColor === 'ORANGE' ? '#E65100' : undefined,
+                boxShadow: currentColor ? 'var(--shadow-lg)' : 'none'
+              }}
+            />
+          </div>
+
+          {/* Answer buttons: separated by a divider and generous spacing */}
+          <div className="cog-answers">
+            <p className="cog-answers-label">Tap the same colour</p>
+            <div className="flex-row gap-md">
+              <button className="cog-btn" onPointerDown={() => handleTap('BLUE')} disabled={!currentColor} style={{ background: '#1565C0', opacity: currentColor ? 1 : 0.35, cursor: currentColor ? 'pointer' : 'default', touchAction: 'none', boxShadow: currentColor ? '0 6px 20px rgba(21,101,192,0.45)' : 'none' }} aria-label="Blue">Blue</button>
+              <button className="cog-btn" onPointerDown={() => handleTap('ORANGE')} disabled={!currentColor} style={{ background: '#E65100', opacity: currentColor ? 1 : 0.35, cursor: currentColor ? 'pointer' : 'default', touchAction: 'none', boxShadow: currentColor ? '0 6px 20px rgba(230,81,0,0.45)' : 'none' }} aria-label="Orange">Orange</button>
+            </div>
           </div>
         </div>
       )}

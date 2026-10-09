@@ -3,7 +3,7 @@ import { SkinModule } from '../../../modules/skin/skinModule';
 import { StorageRepository } from '../../../core/storageRepository';
 // @ts-ignore
 import { analyzeSkin, warmUpSkinModel } from '../../../ml_engines/skinGraphEngine';
-import { IconSkin, IconCamera, IconCheck, IconAlertCircle } from '../../components/Icons';
+import { IconSkin, IconCamera, IconUpload, IconCheck, IconAlertCircle } from '../../components/Icons';
 import { MetricCardRow } from '../../components/MetricCard';
 
 
@@ -145,10 +145,27 @@ export function SkinScreeningScreen({ onProceed }: { onProceed?: () => void } = 
       </div>
       <div className={`status-bar ${statusMsg.includes('Error') || statusMsg.includes('No skin') ? 'error' : isProcessing ? 'info' : resultJson ? 'ok' : 'info'}`} style={{ marginBottom: 'var(--space-lg)' }}>{(statusMsg.includes('Error') || statusMsg.includes('No skin')) && <IconAlertCircle size={18} />}{resultJson && !statusMsg.includes('Error') && <IconCheck size={18} />}<span>{statusMsg}</span></div>
       {imagePreview && (<div style={{ marginBottom: 'var(--space-lg)', borderRadius: 'var(--radius-xl)', overflow: 'hidden', border: '2px solid var(--border)', boxShadow: 'var(--shadow-md)' }}><img src={imagePreview} alt="Skin photo preview" style={{ width: '100%', maxHeight: 280, objectFit: 'cover', display: 'block' }} /></div>)}
-      <label style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 'var(--space-md)', padding: 'var(--space-xl)', background: isProcessing ? 'var(--primary-light)' : 'var(--bg-card)', border: `2px dashed ${isProcessing ? 'var(--primary)' : 'var(--border-strong)'}`, borderRadius: 'var(--radius-xl)', cursor: isProcessing ? 'default' : 'pointer', marginBottom: 'var(--space-lg)', minHeight: 140 }}>
-        {isProcessing ? <><div style={{ width: 36, height: 36, border: '3px solid var(--primary)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} /><span style={{ color: 'var(--primary)', fontWeight: 600, fontSize: 17 }}>Analysing skin...</span></> : <><IconCamera size={40} color="var(--text-muted)" strokeWidth={1.25} /><span style={{ color: 'var(--text-body)', fontWeight: 600, fontSize: 18 }}>Take skin photo</span></>}
-        <input type="file" accept="image/*" capture="environment" onChange={handleFileChange} disabled={isProcessing} style={{ display: 'none' }} />
-      </label>
+      {isProcessing ? (
+          <div className="dropzone" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 'var(--space-md)', padding: 'var(--space-xl)', background: 'var(--primary-light)', border: '2px dashed var(--primary)', borderRadius: 'var(--radius-xl)', marginBottom: 'var(--space-lg)', minHeight: 140 }}>
+            <div style={{ width: 36, height: 36, border: '3px solid var(--primary)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
+            <span style={{ color: 'var(--primary)', fontWeight: 600, fontSize: 17 }}>Analysing skin...</span>
+          </div>
+        ) : (
+          <div className="pick-group">
+            <label className="pick-option primary">
+              <IconCamera size={32} color="currentColor" strokeWidth={1.5} />
+              <span className="pick-title">Take photo</span>
+              <span className="pick-sub">Use your camera</span>
+              <input type="file" accept="image/*" capture="environment" onChange={handleFileChange} />
+            </label>
+            <label className="pick-option">
+              <IconUpload size={32} color="currentColor" strokeWidth={1.5} />
+              <span className="pick-title">Upload image</span>
+              <span className="pick-sub">Choose from gallery or files</span>
+              <input type="file" accept="image/*" onChange={handleFileChange} />
+            </label>
+          </div>
+        )}
       {resultJson && (
         <div className="flex-col gap-lg">
           <p style={{ fontSize: 13, color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.8px' }}>Classification Result</p>

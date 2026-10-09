@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { db } from '../../../db';
 import { QRPassport } from '../../../core/qrPassport';
+import { compactPassport } from '../../../core/passportCodec';
 import { computeClinicalFirewallVerdict } from '../../../core/clinicalFirewall';
 import {
   IconQrCode, IconLock, IconAirplane, IconChevronLeft,
@@ -20,6 +21,15 @@ function generatePassphrase(): string {
   }
   return selected.join('-');
 }
+
+// Max characters of extracted report text carried in the passport.
+const MAX_OCR_CHARS = 6000;
+// One QR code should carry the whole passport. 1400 characters at low error
+// correction is QR version 27 (121x121 modules), which phones still scan from a
+// screen. Report text is trimmed to fit. (A 2500-char code cannot even be
+// encoded once data grows.)
+const MAX_SINGLE_QR_CHARS = 1400;
+const QR_HEADER_CHARS = 4;   // the "1/1:" prefix
 
 export function QRPassportScreen() {
   const [passphrase] = useState(generatePassphrase());
@@ -141,20 +151,49 @@ export function QRPassportScreen() {
           modules: compactModules,
           ocr: latestOcr ? {
             ocrConfidence: Math.round(latestOcr.ocrConfidence ?? 0),
-            ocrRawText: ((latestOcr as any).ocrRawText ? (latestOcr as any).ocrRawText.slice(0, 150) : ''),
+            // Extracted report text. It is trimmed below so everything fits ONE QR code;
+            // the true length is sent too so the scanner can say when text was cut.
+            ocrRawText: ((latestOcr as any).ocrRawText ? (latestOcr as any).ocrRawText.slice(0, MAX_OCR_CHARS) : ''),
+            ocrTextLength: ((latestOcr as any).ocrRawText ? (latestOcr as any).ocrRawText.length : 0),
             timestamp: latestOcr.timestamp
           } : null
         };
 
         const passport = new QRPassport();
-        const encrypted = await passport.encryptPayload(passportData, passphrase);
-        const chunked = passport.chunkForQR(encrypted, 2500);
+
+        // Pack the passport (short field names, values in fixed order) so more of
+        // the report text fits, then aim for ONE QR code: keep as much text as fits.
+        const packed = compactPassport(passportData);
+        let shortenedNote = '';
+        const ocrFull: string = packed.o?.t || '';
+        const fits = async (n: number) => {
+          if (packed.o) packed.o.t = ocrFull.slice(0, n);
+          return (await passport.estimateEncryptedLength(packed)) + QR_HEADER_CHARS <= MAX_SINGLE_QR_CHARS;
+        };
+        if (packed.o && ocrFull.length > 0 && !(await fits(ocrFull.length))) {
+          let lo = 0, hi = ocrFull.length;
+          while (lo < hi) {                              // largest text length that still fits
+            const mid = Math.ceil((lo + hi) / 2);
+            if (await fits(mid)) lo = mid; else hi = mid - 1;
+          }
+          // cut at a line/word boundary where possible
+          let cut = lo;
+          const boundary = Math.max(ocrFull.lastIndexOf('\n', lo), ocrFull.lastIndexOf(' ', lo));
+          if (boundary > lo * 0.8) cut = boundary;
+          packed.o.t = ocrFull.slice(0, cut).trimEnd();
+          shortenedNote = ` Report text shortened to fit one QR code (${packed.o.t.length} of ${packed.o.n} characters).`;
+        }
+
+        const encrypted = await passport.encryptPayload(packed, passphrase);
+        // Normally exactly one chunk. Only if the screening data alone is too big
+        // do we fall back to several codes.
+        const chunked = passport.chunkForQR(encrypted, MAX_SINGLE_QR_CHARS - QR_HEADER_CHARS);
 
         const urls = await Promise.all(
-          chunked.map(chunk => QRCode.toDataURL(chunk, { width: 600, margin: 2, errorCorrectionLevel: 'M' }))
+          chunked.map(chunk => QRCode.toDataURL(chunk, { width: 720, margin: 2, errorCorrectionLevel: 'L' }))
         );
         setQrImages(urls);
-        setStatus('Ready to share.');
+        setStatus('Ready to share.' + shortenedNote);
       } catch (err: any) {
         setStatus(`Encryption failed: ${err.message}`);
       }

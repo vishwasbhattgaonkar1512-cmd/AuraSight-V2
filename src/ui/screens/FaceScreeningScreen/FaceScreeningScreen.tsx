@@ -353,10 +353,10 @@ export function FaceScreeningScreen({ onProceed, isSequence }: { onProceed?: () 
           }}>
             <div style={{
               width: 9, height: 9, borderRadius: '50%',
-              background: 'var(--ev-high)',
-              boxShadow: '0 0 6px var(--ev-high)'
+              background: 'var(--alert)',
+              boxShadow: '0 0 6px var(--alert)'
             }} />
-            <span style={{ color: 'white', fontSize: 13, fontWeight: 600 }}>Good</span>
+            <span style={{ color: 'white', fontSize: 13, fontWeight: 600 }}>Recording</span>
           </div>
         )}
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import jsQR from 'jsqr';
 import { QRPassport } from '../../../core/qrPassport';
+import { expandPassport } from '../../../core/passportCodec';
 import {
   IconScan, IconLock, IconCheck, IconAlertCircle, IconRefresh,
   IconFaceScan, IconFingerTap, IconMicrophone, IconWalking,
@@ -145,7 +146,7 @@ export function QRScanScreen() {
       const chunksArray = Object.values(scannedChunks);
       const reassembledBase64 = passport.reassembleFromChunks(chunksArray);
       const data = await passport.decryptPayload(reassembledBase64, passphrase.trim());
-      setDecryptedData(data);
+      setDecryptedData(expandPassport(data));
       setStatusMsg('Decryption successful.');
     } catch (err: any) {
       console.error('Decryption failed:', err);
@@ -479,12 +480,12 @@ export function QRScanScreen() {
                   },
                   {
                     label: 'Text Length',
-                    value: ocr.ocrRawText?.length ?? 0,
+                    value: ocr.ocrTextLength ?? ocr.ocrRawText?.length ?? 0,
                     unit: 'chars'
                   }
                 ]}
               />
-              {ocr.ocrRawText && (
+              {(ocr.ocrRawText || ocr.ocrTextLength > 0) && (
                 <div
                   style={{
                     background: 'var(--bg)',
@@ -494,14 +495,22 @@ export function QRScanScreen() {
                     fontSize: 13,
                     color: 'var(--text-body)',
                     marginTop: 4,
-                    maxHeight: 120,
-                    overflowY: 'auto'
+                    maxHeight: 360,
+                    overflowY: 'auto',
+                    whiteSpace: 'pre-wrap',
+                    overflowWrap: 'anywhere',
+                    lineHeight: 1.5
                   }}
                 >
                   <strong style={{ display: 'block', fontSize: 11, color: 'var(--text-muted)', marginBottom: 4, textTransform: 'uppercase' }}>
                     Extracted Text:
                   </strong>
                   {ocr.ocrRawText}
+                  {ocr.ocrTextLength > (ocr.ocrRawText?.length ?? 0) && (
+                    <em style={{ display: 'block', marginTop: 8, color: 'var(--text-muted)' }}>
+                      Showing the first {ocr.ocrRawText?.length ?? 0} of {ocr.ocrTextLength} characters (the rest did not fit in one QR code; the full text is on the patient's device).
+                    </em>
+                  )}
                 </div>
               )}
             </div>

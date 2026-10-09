@@ -1,4 +1,21 @@
-﻿export class QRPassport {
+// Gzip helpers (native CompressionStream). Used so a full page of OCR text still
+// fits in a handful of QR codes. Payloads are tagged by the gzip magic bytes
+// (0x1f 0x8b), so older uncompressed passports still decrypt.
+async function gzip(bytes: Uint8Array): Promise<Uint8Array | null> {
+  if (typeof CompressionStream === 'undefined') return null;
+  const stream = new Blob([bytes as any]).stream().pipeThrough(new CompressionStream('gzip'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+async function gunzip(bytes: Uint8Array): Promise<Uint8Array> {
+  if (typeof DecompressionStream === 'undefined') {
+    throw new Error('This browser cannot open compressed passports. Please update your browser.');
+  }
+  const stream = new Blob([bytes as any]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+export class QRPassport {
   private async deriveKey(passphrase: string, salt: Uint8Array): Promise<CryptoKey> {
     const enc = new TextEncoder();
     const keyMaterial = await crypto.subtle.importKey(
@@ -18,7 +35,9 @@
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const key = await this.deriveKey(passphrase, salt);
     const enc = new TextEncoder();
-    const plaintext = enc.encode(JSON.stringify(data));
+    const raw = enc.encode(JSON.stringify(data));
+    const zipped = await gzip(raw);
+    const plaintext = zipped && zipped.length < raw.length ? zipped : raw;
     const ciphertext = await crypto.subtle.encrypt(
       { name: 'AES-GCM', iv }, key, plaintext
     );
@@ -30,6 +49,15 @@
     return btoa(String.fromCharCode(...combined));
   }
 
+  // Cheap size check (no key derivation): length of the base64 string that
+  // encryptPayload would produce for this data.
+  async estimateEncryptedLength(data: unknown): Promise<number> {
+    const raw = new TextEncoder().encode(JSON.stringify(data));
+    const zipped = await gzip(raw);
+    const bodyLen = zipped && zipped.length < raw.length ? zipped.length : raw.length;
+    return Math.ceil((16 + 12 + bodyLen + 16) / 3) * 4; // salt + iv + body + GCM tag
+  }
+
   async decryptPayload(encryptedBase64: string, passphrase: string): Promise<unknown> {
     const combined = Uint8Array.from(atob(encryptedBase64), c => c.charCodeAt(0));
     const salt = combined.slice(0, 16);
@@ -39,7 +67,9 @@
     const plaintext = await crypto.subtle.decrypt(
       { name: 'AES-GCM', iv }, key, ciphertext
     );
-    return JSON.parse(new TextDecoder().decode(plaintext));
+    let bytes = new Uint8Array(plaintext);
+    if (bytes[0] === 0x1f && bytes[1] === 0x8b) bytes = await gunzip(bytes);
+    return JSON.parse(new TextDecoder().decode(bytes));
   }
 
   // Chunk a long base64 string into multiple QR-sized pieces if needed.

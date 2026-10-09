@@ -1,3 +1,19 @@
+// Gzip helpers (native CompressionStream). Used so a full page of OCR text still
+// fits in a handful of QR codes. Payloads are tagged by the gzip magic bytes
+// (0x1f 0x8b), so older uncompressed passports still decrypt.
+async function gzip(bytes) {
+    if (typeof CompressionStream === 'undefined')
+        return null;
+    const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+async function gunzip(bytes) {
+    if (typeof DecompressionStream === 'undefined') {
+        throw new Error('This browser cannot open compressed passports. Please update your browser.');
+    }
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+}
 export class QRPassport {
     async deriveKey(passphrase, salt) {
         const enc = new TextEncoder();
@@ -9,7 +25,9 @@ export class QRPassport {
         const iv = crypto.getRandomValues(new Uint8Array(12));
         const key = await this.deriveKey(passphrase, salt);
         const enc = new TextEncoder();
-        const plaintext = enc.encode(JSON.stringify(data));
+        const raw = enc.encode(JSON.stringify(data));
+        const zipped = await gzip(raw);
+        const plaintext = zipped && zipped.length < raw.length ? zipped : raw;
         const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plaintext);
         // Pack salt + iv + ciphertext into one base64 string
         const combined = new Uint8Array(salt.length + iv.length + ciphertext.byteLength);
@@ -18,6 +36,14 @@ export class QRPassport {
         combined.set(new Uint8Array(ciphertext), salt.length + iv.length);
         return btoa(String.fromCharCode(...combined));
     }
+    // Cheap size check (no key derivation): length of the base64 string that
+    // encryptPayload would produce for this data.
+    async estimateEncryptedLength(data) {
+        const raw = new TextEncoder().encode(JSON.stringify(data));
+        const zipped = await gzip(raw);
+        const bodyLen = zipped && zipped.length < raw.length ? zipped.length : raw.length;
+        return Math.ceil((16 + 12 + bodyLen + 16) / 3) * 4; // salt + iv + body + GCM tag
+    }
     async decryptPayload(encryptedBase64, passphrase) {
         const combined = Uint8Array.from(atob(encryptedBase64), c => c.charCodeAt(0));
         const salt = combined.slice(0, 16);
@@ -25,7 +51,10 @@ export class QRPassport {
         const ciphertext = combined.slice(28);
         const key = await this.deriveKey(passphrase, salt);
         const plaintext = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ciphertext);
-        return JSON.parse(new TextDecoder().decode(plaintext));
+        let bytes = new Uint8Array(plaintext);
+        if (bytes[0] === 0x1f && bytes[1] === 0x8b)
+            bytes = await gunzip(bytes);
+        return JSON.parse(new TextDecoder().decode(bytes));
     }
     // Chunk a long base64 string into multiple QR-sized pieces if needed.
     // QR codes reliably hold ~1-2KB of alphanumeric data at medium error

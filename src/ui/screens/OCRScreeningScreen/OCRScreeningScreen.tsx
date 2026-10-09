@@ -3,7 +3,7 @@ import { OcrModule } from '../../../modules/ocr/ocrModule';
 import { db } from '../../../db';
 // @ts-ignore
 import { extractMedicalReport } from '../../../ml_engines/medicalOCR';
-import { IconDocument, IconCheck, IconAlertCircle, IconRefresh } from '../../components/Icons';
+import { IconDocument, IconCamera, IconUpload, IconCheck, IconAlertCircle, IconRefresh } from '../../components/Icons';
 import { MetricCardRow } from '../../components/MetricCard';
 
 export function OCRScreeningScreen({ onProceed }: { onProceed?: () => void } = {}) {
@@ -87,10 +87,40 @@ export function OCRScreeningScreen({ onProceed }: { onProceed?: () => void } = {
       </div>
       <div className={`status-bar ${statusMsg.includes('REJECTED') || statusMsg.includes('Error') ? 'error' : isVerified ? 'ok' : 'info'}`} style={{ marginBottom: 'var(--space-lg)' }}>{(statusMsg.includes('Error') || statusMsg.includes('REJECTED')) && <IconAlertCircle size={18} />}{isVerified && <IconCheck size={18} />}<span>{statusMsg}</span></div>
       {!isVerified && (
-        <label style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 'var(--space-md)', padding: 'var(--space-xl)', background: isProcessing ? 'var(--primary-light)' : 'var(--bg-card)', border: `2px dashed ${isProcessing ? 'var(--primary)' : 'var(--border-strong)'}`, borderRadius: 'var(--radius-xl)', cursor: isProcessing ? 'default' : 'pointer', marginBottom: 'var(--space-lg)', minHeight: 160 }}>
-          {isProcessing ? <><div style={{ width: 40, height: 40, border: '3px solid var(--primary)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} /><span style={{ color: 'var(--primary)', fontWeight: 600, fontSize: 17 }}>Reading document...</span></> : <><IconDocument size={40} color="var(--text-muted)" strokeWidth={1.25} /><span style={{ color: 'var(--text-body)', fontWeight: 600, fontSize: 18 }}>Tap to take photo or upload</span><span style={{ color: 'var(--text-muted)', fontSize: 14 }}>JPG, PNG or PDF</span></>}
-          <input type="file" accept="image/*" capture="environment" onChange={handleFileChange} disabled={isProcessing} style={{ display: 'none' }} />
-        </label>
+        <>
+        {isProcessing ? (
+          <div className="dropzone" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 'var(--space-md)', padding: 'var(--space-xl)', background: 'var(--primary-light)', border: '2px dashed var(--primary)', borderRadius: 'var(--radius-xl)', marginBottom: 'var(--space-lg)', minHeight: 160 }}>
+            <div style={{ width: 36, height: 36, border: '3px solid var(--primary)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
+            <span style={{ color: 'var(--primary)', fontWeight: 600, fontSize: 17 }}>Reading document...</span>
+          </div>
+        ) : (
+          <>
+          <div className="card" style={{ borderLeft: '4px solid var(--primary)', marginBottom: 'var(--space-md)' }}>
+            <p style={{ fontSize: 13, color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: 'var(--space-sm)' }}>For a clearer read</p>
+            <ul style={{ margin: 0, paddingLeft: 'var(--space-lg)', color: 'var(--text-body)', fontSize: 16, lineHeight: 1.7 }}>
+              <li>Lay the paper flat in bright, even light.</li>
+              <li>Avoid shadows and glare. Do not use the flash.</li>
+              <li>Fill the frame with the page and hold steady.</li>
+              <li>Printed text works best. Handwriting is not supported.</li>
+            </ul>
+          </div>
+          <div className="pick-group">
+            <label className="pick-option primary">
+              <IconCamera size={32} color="currentColor" strokeWidth={1.5} />
+              <span className="pick-title">Take photo</span>
+              <span className="pick-sub">Use your camera</span>
+              <input type="file" accept="image/*" capture="environment" onChange={handleFileChange} />
+            </label>
+            <label className="pick-option">
+              <IconUpload size={32} color="currentColor" strokeWidth={1.5} />
+              <span className="pick-title">Upload image</span>
+              <span className="pick-sub">Choose from gallery or files</span>
+              <input type="file" accept="image/*" onChange={handleFileChange} />
+            </label>
+          </div>
+          </>
+        )}
+        </>
       )}
       {confidence !== null && !isVerified && (
         <div className="card flex-col gap-md">

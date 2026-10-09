@@ -13,13 +13,13 @@ export interface ModuleOption {
 }
 
 export const ASSESSMENT_MODULES: ModuleOption[] = [
-  { id: 'face', title: 'Face Check', subtitle: 'Eye openness, facial asymmetry & rigidity', Icon: IconFaceScan, tier: 'Core Hero' },
-  { id: 'motor', title: 'Finger Tapping', subtitle: 'Bradykinesia & rhythm variability test', Icon: IconFingerTap, tier: 'Motor' },
-  { id: 'speech', title: 'Speech Check', subtitle: 'Speech clarity, pause rhythm & volume', Icon: IconMicrophone, tier: 'Vocal' },
-  { id: 'gait', title: 'Walk Test', subtitle: 'Cadence, sway & bilateral symmetry', Icon: IconWalking, tier: 'Mobility' },
-  { id: 'cognitive', title: 'Memory & Reaction', subtitle: 'Rapid colour matching & response time', Icon: IconBrain, tier: 'Cognitive' },
-  { id: 'skin', title: 'Skin Tracker', subtitle: 'Visual lesion & rash tracking', Icon: IconSkin, tier: 'Derm' },
-  { id: 'ocr', title: 'Medical Report OCR', subtitle: 'Prescription & lab report digitizer', Icon: IconDocument, tier: 'Paper Record' },
+  { id: 'face', title: 'Face Check', subtitle: 'Checks eye blinks, face symmetry and expression', Icon: IconFaceScan, tier: 'Camera' },
+  { id: 'motor', title: 'Finger Tapping', subtitle: 'Checks how fast and steady your tapping is', Icon: IconFingerTap, tier: 'Hands' },
+  { id: 'speech', title: 'Speech Check', subtitle: 'Checks voice clarity, pauses and volume', Icon: IconMicrophone, tier: 'Voice' },
+  { id: 'gait', title: 'Walk Test', subtitle: 'Checks walking pace, balance and symmetry', Icon: IconWalking, tier: 'Walking' },
+  { id: 'cognitive', title: 'Memory & Reaction', subtitle: 'Quick colour matching and reaction speed', Icon: IconBrain, tier: 'Memory' },
+  { id: 'skin', title: 'Skin Tracker', subtitle: 'Track skin spots and rashes with photos', Icon: IconSkin, tier: 'Skin' },
+  { id: 'ocr', title: 'Medical Report OCR', subtitle: 'Turn a prescription or lab report into text', Icon: IconDocument, tier: 'Reports' },
 ];
 
 export function HubScreen({
@@ -58,17 +58,17 @@ export function HubScreen({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 'var(--space-sm)' }}>
-          <span className="ev-chip high" style={{ fontSize: 11, padding: '3px 10px' }}>
-            Recommended Protocol
+          <span className="ev-chip high" style={{ fontSize: 12, padding: '3px 10px' }}>
+            Recommended
           </span>
           <span style={{ fontSize: 13, color: 'var(--text-muted)', fontWeight: 600 }}>~2-3 min</span>
         </div>
 
-        <h3 style={{ fontSize: 24, color: 'var(--text-heading)', marginBottom: 'var(--space-sm)' }}>
+        <h3 style={{ fontSize: 'clamp(20px, 6vw, 24px)', color: 'var(--text-heading)', marginBottom: 'var(--space-sm)' }}>
           Full Screening Sequence
         </h3>
         <p style={{ color: 'var(--text-body)', fontSize: 15, lineHeight: 1.5, marginBottom: 'var(--space-lg)' }}>
-          Complete 5 core assessments in a continuous flow: Face → Motor → Speech → Gait → Cognitive, followed by your unified Clinical Firewall verdict.
+          Do 5 short tests one after another: Face, Fingers, Speech, Walking and Memory. You then get one combined result.
         </p>
 
         <button className="btn-primary" onClick={onStartSequence}>
@@ -88,13 +88,18 @@ export function HubScreen({
 
         <div className="flex-col gap-sm stagger">
           {ASSESSMENT_MODULES.map(({ id, title, subtitle, Icon, tier }) => (
-            <div
+            <button
+              type="button"
               key={id}
-              className="module-card"
+              className="module-card anim-fade-up"
               onClick={() => onSelectModule(id)}
+              aria-label={`${title}. ${subtitle}`}
               style={{
                 display: 'flex',
                 alignItems: 'center',
+                width: '100%',
+                textAlign: 'left',
+                font: 'inherit',
                 padding: '16px 20px',
                 borderRadius: 'var(--radius-lg)',
                 border: '1.5px solid var(--border)',
@@ -125,17 +130,17 @@ export function HubScreen({
                   <span style={{ fontSize: 17, fontWeight: 700, color: 'var(--text-heading)' }}>
                     {title}
                   </span>
-                  <span style={{ fontSize: 11, color: 'var(--text-muted)', background: 'var(--bg)', padding: '2px 6px', borderRadius: 4, border: '1px solid var(--border)' }}>
+                  <span style={{ fontSize: 12, color: 'var(--text-muted)', background: 'var(--bg)', padding: '2px 8px', borderRadius: 4, border: '1px solid var(--border)' }}>
                     {tier}
                   </span>
                 </div>
-                <div style={{ fontSize: 13, color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: 2 }}>
+                <div style={{ fontSize: 14, lineHeight: 1.4, color: 'var(--text-muted)', marginTop: 2 }}>
                   {subtitle}
                 </div>
               </div>
 
               <IconChevronRight size={20} color="var(--text-muted)" style={{ flexShrink: 0, marginLeft: 12 }} />
-            </div>
+            </button>
           ))}
         </div>
       </div>
