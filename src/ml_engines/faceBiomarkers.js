@@ -130,7 +130,8 @@ export async function processFaceFrame(videoFrame) {
           mouthRigidity: parseFloat(mouthRigidity.toFixed(6)),
           eyebrowRigidity: parseFloat(eyebrowRigidity.toFixed(6)),
           facialAsymmetry: parseFloat(asymmetry.toFixed(4)),
-        }
+        },
+        landmarks: landmarks // Return landmarks for UI drawing
       });
     });
 

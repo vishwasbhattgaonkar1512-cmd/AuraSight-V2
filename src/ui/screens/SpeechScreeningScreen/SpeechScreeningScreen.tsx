@@ -4,13 +4,24 @@ import { StorageRepository } from '../../../core/storageRepository';
 import { BaselineEngine } from '../../../core/baselineEngine';
 // @ts-ignore
 import { startSpeechAnalysis } from '../../../ml_engines/speechBiomarkers';
+import { IconMicrophone, IconAlertCircle, IconVolume, IconCheck, IconRefresh } from '../../components/Icons';
+import { MetricCardRow } from '../../components/MetricCard';
 
-export function SpeechScreeningScreen() {
+export function SpeechScreeningScreen({ onProceed, isSequence }: { onProceed?: () => void; isSequence?: boolean } = {}) {
   const [hasPermission, setHasPermission] = useState<boolean | null>(null);
   const [isCapturing, setIsCapturing] = useState(false);
   const [timeLeft, setTimeLeft] = useState(10);
   const [results, setResults] = useState<any>(null);
   const [statusMsg, setStatusMsg] = useState('Click Start to begin speech analysis.');
+
+  useEffect(() => {
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance("Say this sentence clearly.");
+      utterance.rate = 0.9;
+      window.speechSynthesis.speak(utterance);
+    }
+  }, []);
 
   const captureDurationMs = 10000;
   const timerRef = useRef<any>(null);
@@ -132,49 +143,65 @@ export function SpeechScreeningScreen() {
     };
   }, []);
 
+  const promptSentence = "The sun is bright today.";
+
   return (
-    <div style={{ padding: '20px', maxWidth: '600px', margin: '0 auto', fontFamily: 'sans-serif', textAlign: 'center' }}>
-      <h2>Speech Screening</h2>
-      <div style={{ marginBottom: '15px', color: hasPermission === false ? 'red' : '#333' }}>
-        <strong>Status:</strong> {statusMsg}
+    <div className="screen-container">
+      <div className="screen-header">
+        <div className="screen-icon-wrap"><IconMicrophone size={48} strokeWidth={1.5} /></div>
+        <h2 className="screen-title">Speech Check</h2>
+        <p className="screen-instruction">Say this sentence clearly.</p>
+        <div className="audio-hint"><IconVolume size={16} color="var(--text-muted)" />Audio is playing</div>
       </div>
-      
       {!results ? (
-        <div>
-          <div style={{ marginBottom: '20px', fontSize: '24px', fontWeight: 'bold' }}>
-            Time Left: {timeLeft}s
+        <div className="flex-col flex-1 gap-lg">
+          <div className="card-elevated" style={{ textAlign: 'center', padding: 'var(--space-xl) var(--space-lg)' }}>
+            <p style={{ fontSize: 13, color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: 'var(--space-md)' }}>Say this aloud</p>
+            <h3 style={{ fontSize: 26, color: 'var(--text-heading)', fontFamily: 'var(--font-heading)', lineHeight: 1.3 }}>&#34;{promptSentence}&#34;</h3>
           </div>
-          
-          <button 
-            onClick={startAnalysis}
-            disabled={isCapturing}
-            style={{ 
-              width: '200px', 
-              height: '200px', 
-              borderRadius: '50%', 
-              background: isCapturing ? '#d32f2f' : '#0F6B66', 
-              color: 'white', 
-              border: 'none', 
-              fontSize: '24px', 
-              cursor: isCapturing ? 'default' : 'pointer',
-              boxShadow: '0 4px 8px rgba(0,0,0,0.2)'
-            }}
-          >
-            {isCapturing ? 'LISTENING' : 'START'}
-          </button>
+          <div className={`status-bar ${hasPermission === false ? 'error' : isCapturing ? 'warn' : 'info'}`}>{hasPermission === false && <IconAlertCircle size={18} />}{isCapturing && <IconMicrophone size={18} />}<span>{statusMsg}</span></div>
+          <div className="flex-center" style={{ flex: 1, paddingBottom: 'var(--space-lg)' }}>
+            <button onClick={startAnalysis} disabled={isCapturing} style={{ width: 176, height: 176, borderRadius: '50%', background: isCapturing ? 'var(--alert)' : 'var(--primary)', border: 'none', cursor: isCapturing ? 'default' : 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, animation: isCapturing ? 'pulseAlert 2s ease-in-out infinite' : 'none', boxShadow: isCapturing ? '0 8px 32px rgba(193,68,60,0.4)' : '0 8px 32px rgba(15,107,102,0.35)' }} aria-label={isCapturing ? 'Listening' : 'Start recording'}><IconMicrophone size={40} color="white" strokeWidth={1.5} />{isCapturing ? <span style={{ color: 'white', fontSize: 28, fontWeight: 700 }}>{timeLeft}s</span> : <span style={{ color: 'white', fontSize: 18, fontWeight: 700 }}>START</span>}</button>
+          </div>
         </div>
       ) : (
-        <div style={{ textAlign: 'left' }}>
-          <div style={{ marginTop: '20px', padding: '15px', background: '#f5f5f5', borderRadius: '8px', fontSize: '12px', overflowX: 'auto' }}>
-            <h3>Analysis Results (JSON)</h3>
-            <pre>{JSON.stringify(results, null, 2)}</pre>
-          </div>
-          <button 
-            onClick={handleReset}
-            style={{ marginTop: '20px', padding: '10px 20px', background: '#0F6B66', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', width: '100%' }}
-          >
-            Run Test Again
-          </button>
+        <div className="flex-col flex-1 gap-lg">
+          <div className="status-bar ok"><IconCheck size={18} /><span>Analysis saved successfully.</span></div>
+          <p style={{ fontSize: 13, color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.8px' }}>Analysis Result</p>
+          
+          <MetricCardRow
+            trustTier={results.trustTier}
+            metrics={[
+              { 
+                label: 'Speech Clarity', 
+                value: ((results.features?.find((f: any) => f.id === 'speechFraction')?.value ?? 0) * 100).toFixed(0), 
+                unit: '%' 
+              },
+              { 
+                label: 'Pauses Detected', 
+                value: (results.features?.find((f: any) => f.id === 'pauseFrequency')?.value ?? 0).toFixed(1) 
+              },
+              { 
+                label: 'Volume Level', 
+                value: (results.features?.find((f: any) => f.id === 'averageVolume')?.value ?? 0).toFixed(2),
+                flag: results.features?.find((f: any) => f.id === 'isHypophoniaDetected')?.value === 1
+              }
+            ]}
+          />
+
+          {onProceed && (
+            <div style={{ marginBottom: 'var(--space-md)' }}>
+              <button className="btn-primary" onClick={onProceed}>
+                {isSequence ? 'Continue to Next Test →' : 'View Clinical Results →'}
+              </button>
+            </div>
+          )}
+
+          <details style={{ marginTop: 'auto' }}>
+            <summary style={{ cursor: 'pointer', color: 'var(--text-muted)', fontSize: 14, fontWeight: 600 }}>Raw Data (Debug)</summary>
+            <div className="debug-json" style={{ marginTop: 8 }}>{JSON.stringify(results, null, 2)}</div>
+          </details>
+          <div style={{ marginTop: 'var(--space-md)' }}><button className="btn-secondary" onClick={handleReset}><IconRefresh size={20} />Run Test Again</button></div>
         </div>
       )}
     </div>

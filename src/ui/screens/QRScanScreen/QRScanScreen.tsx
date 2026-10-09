@@ -1,6 +1,12 @@
-﻿import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import jsQR from 'jsqr';
 import { QRPassport } from '../../../core/qrPassport';
+import {
+  IconScan, IconLock, IconCheck, IconAlertCircle, IconRefresh,
+  IconFaceScan, IconFingerTap, IconMicrophone, IconWalking,
+  IconBrain, IconDocument, IconSkin
+} from '../../components/Icons';
+import { MetricCardRow } from '../../components/MetricCard';
 
 export function QRScanScreen() {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -11,9 +17,7 @@ export function QRScanScreen() {
   const [totalChunks, setTotalChunks] = useState<number | null>(null);
   const [passphrase, setPassphrase] = useState('');
   const [decryptedData, setDecryptedData] = useState<any>(null);
-    
-  
-  
+
   const chunksLength = Object.keys(scannedChunks).length;
   const isComplete = totalChunks !== null && chunksLength === totalChunks;
 
@@ -31,10 +35,10 @@ export function QRScanScreen() {
           return;
         }
         setHasPermission(true);
-        
+
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
-          videoRef.current.setAttribute('playsinline', 'true'); // Required for iOS
+          videoRef.current.setAttribute('playsinline', 'true');
           videoRef.current.play();
           requestAnimationFrame(scanLoop);
           setStatusMsg('Point camera at QR code...');
@@ -50,9 +54,6 @@ export function QRScanScreen() {
     let detector: any = null;
     if (hasBarcodeDetector) {
       detector = new (window as any).BarcodeDetector({ formats: ['qr_code'] });
-      console.log('Using scanner: BarcodeDetector');
-    } else {
-      console.log('Using scanner: jsQR');
     }
 
     async function scanLoop() {
@@ -71,10 +72,9 @@ export function QRScanScreen() {
       canvas.width = video.videoWidth;
       canvas.height = video.videoHeight;
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      
 
       let rawData: string | null = null;
-      
+
       if (hasBarcodeDetector && detector) {
         try {
           const barcodes = await detector.detect(canvas);
@@ -82,10 +82,10 @@ export function QRScanScreen() {
             rawData = barcodes[0].rawValue;
           }
         } catch (e) {
-          console.warn('BarcodeDetector failed, falling back to jsQR', e);
+          console.warn('BarcodeDetector fallback to jsQR', e);
         }
       }
-      
+
       if (!rawData) {
         const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
         const code = jsQR(imageData.data, imageData.width, imageData.height, { inversionAttempts: 'attemptBoth' });
@@ -105,16 +105,19 @@ export function QRScanScreen() {
             setScannedChunks(prev => {
               if (prev[idx]) return prev;
               const next = { ...prev, [idx]: data };
-              console.log('QR chunk scanned:', idx, 'of', total);
               if (Object.keys(next).length === total) {
-                console.log('All chunks captured!');
-                setStatusMsg('All chunks captured! Enter passphrase to decrypt.');
+                setStatusMsg(total === 1 ? 'QR code captured! Enter passphrase to decrypt.' : 'All chunks captured! Enter passphrase to decrypt.');
               } else {
                 setStatusMsg(`Scanned ${Object.keys(next).length} of ${total} chunks. Switch to next QR code.`);
               }
               return next;
             });
           }
+        } else {
+          // Fallback: direct unchunked payload
+          setTotalChunks(1);
+          setScannedChunks({ 1: `1/1:${data}` });
+          setStatusMsg('QR code captured! Enter passphrase to decrypt.');
         }
       }
 
@@ -136,79 +139,393 @@ export function QRScanScreen() {
       setStatusMsg('Please enter a passphrase.');
       return;
     }
-    
+
     try {
       const passport = new QRPassport();
       const chunksArray = Object.values(scannedChunks);
       const reassembledBase64 = passport.reassembleFromChunks(chunksArray);
       const data = await passport.decryptPayload(reassembledBase64, passphrase.trim());
-      console.log('Decryption successful');
       setDecryptedData(data);
       setStatusMsg('Decryption successful.');
     } catch (err: any) {
-      console.log('Decryption failed:', err.message);
-      setStatusMsg(`Decryption failed: ${err.message}`);
+      console.error('Decryption failed:', err);
+      setStatusMsg(`Decryption failed: ${err.message || 'Incorrect passphrase'}`);
       setDecryptedData(null);
     }
   };
 
+  const handleReset = () => {
+    setScannedChunks({});
+    setTotalChunks(null);
+    setDecryptedData(null);
+    setPassphrase('');
+    setStatusMsg('Waiting for camera...');
+  };
+
+  // Extract structured tests from decrypted payload
+  const isBundle = decryptedData?.type === 'AuraSightPassport' || (decryptedData?.modules !== undefined || decryptedData?.face !== undefined);
+  const verdict = decryptedData?.verdict;
+  const face = isBundle ? decryptedData?.face : (decryptedData?.earLeft !== undefined ? decryptedData : null);
+  const modules = decryptedData?.modules || {};
+  const motor = modules?.motor;
+  const speech = modules?.speech;
+  const gait = modules?.gait;
+  const cognitive = modules?.cognitive;
+  const skin = modules?.skin;
+  const ocr = decryptedData?.ocr;
+
+  const dateFormatted = decryptedData?.timestamp ? new Date(decryptedData.timestamp).toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  }) : null;
+
   return (
-    <div style={{ padding: '20px', maxWidth: '600px', margin: '0 auto', fontFamily: 'sans-serif' }}>
-      <h2>Scan Offline QR Passport</h2>
-      
+    <div className="screen-container">
+      <div className="screen-header">
+        <div className="screen-icon-wrap"><IconScan size={48} strokeWidth={1.5} /></div>
+        <h2 className="screen-title">Scan QR</h2>
+        <p className="screen-instruction">Point camera at the patient's QR passport.</p>
+      </div>
+
       {!isComplete && (
         <>
-          <div style={{ marginBottom: '15px', color: hasPermission === false ? 'red' : '#333' }}>
-            <strong>Status:</strong> {statusMsg}
+          <div className={`status-bar ${hasPermission === false ? 'error' : 'info'}`} style={{ marginBottom: 'var(--space-lg)' }}>
+            {hasPermission === false && <IconAlertCircle size={18} />}
+            {hasPermission !== false && <IconScan size={18} />}
+            <span>{statusMsg}</span>
           </div>
-          <div style={{ position: 'relative', width: '100%', height: '300px', background: '#000', borderRadius: '8px', overflow: 'hidden' }}>
-            <video ref={videoRef} style={{ width: '100%', height: '100%', objectFit: 'cover' }} muted playsInline />
+
+          <div
+            style={{
+              position: 'relative',
+              width: '100%',
+              aspectRatio: '4/3',
+              background: '#0A0F13',
+              borderRadius: 'var(--radius-xl)',
+              overflow: 'hidden',
+              marginBottom: 'var(--space-lg)',
+              boxShadow: 'var(--shadow-lg)',
+              border: '2px solid var(--border)'
+            }}
+          >
+            <video ref={videoRef} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} muted playsInline />
             <canvas ref={canvasRef} style={{ display: 'none' }} />
+            <div style={{ position: 'absolute', left: '10%', right: '10%', height: 3, background: 'var(--secondary)', boxShadow: '0 0 12px var(--secondary)', borderRadius: 2, top: '50%', animation: 'scanLine 2s ease-in-out infinite' }} />
           </div>
+
+          {totalChunks && (
+            <div className="card" style={{ textAlign: 'center' }}>
+              <p style={{ fontSize: 13, color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: 'var(--space-sm)' }}>
+                QR Chunks Captured
+              </p>
+              <div style={{ display: 'flex', gap: 6, justifyContent: 'center' }}>
+                {Array.from({ length: totalChunks }, (_, i) => (
+                  <div
+                    key={i}
+                    style={{
+                      width: 28,
+                      height: 28,
+                      borderRadius: 'var(--radius-sm)',
+                      background: scannedChunks[i + 1] ? 'var(--ev-high)' : 'var(--border)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center'
+                    }}
+                  >
+                    {scannedChunks[i + 1] && <IconCheck size={16} color="white" />}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </>
       )}
 
       {isComplete && !decryptedData && (
-        <div style={{ background: '#f5f5f5', padding: '20px', borderRadius: '8px', marginTop: '20px' }}>
-          <h3 style={{ margin: '0 0 15px 0' }}>All Chunks Captured</h3>
-          <p style={{ color: statusMsg.includes('failed') ? 'red' : '#333', marginBottom: '15px' }}>{statusMsg}</p>
-          <input 
-            type="text" 
-            placeholder="Enter Passphrase" 
-            value={passphrase} 
+        <div className="card flex-col gap-md">
+          <div className="flex-row gap-sm" style={{ alignItems: 'center', marginBottom: 'var(--space-sm)' }}>
+            <IconLock size={22} color="var(--primary)" />
+            <h3 style={{ color: 'var(--text-heading)' }}>All chunks captured!</h3>
+          </div>
+          <div className={`status-bar ${statusMsg.includes('failed') ? 'error' : 'info'}`}>
+            <span>{statusMsg}</span>
+          </div>
+          <input
+            type="text"
+            className="input-field"
+            placeholder="Enter patient passphrase..."
+            value={passphrase}
             onChange={e => setPassphrase(e.target.value)}
-            style={{ padding: '10px', width: '100%', boxSizing: 'border-box', marginBottom: '15px' }}
           />
-          <button 
-            onClick={handleDecrypt}
-            style={{ padding: '10px 20px', background: '#0F6B66', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', width: '100%' }}
-          >
-            Decrypt Data
+          <button className="btn-primary" onClick={handleDecrypt}>
+            <IconLock size={20} />
+            Decrypt Patient Data
           </button>
         </div>
       )}
 
       {decryptedData && (
-        <div style={{ marginTop: '20px', padding: '15px', background: '#e8f5e9', borderRadius: '8px', fontSize: '12px' }}>
-          <h3 style={{ margin: '0 0 15px 0', color: '#2e7d32' }}>Decrypted Evidence Data</h3>
-          <pre style={{ overflowX: 'auto' }}>{JSON.stringify(decryptedData, null, 2)}</pre>
-          <button 
-            onClick={() => {
-              setScannedChunks({});
-              setTotalChunks(null);
-              setDecryptedData(null);
-              setPassphrase('');
-              setStatusMsg('Waiting for camera...');
-            }}
-            style={{ padding: '8px 16px', background: '#2e7d32', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', marginTop: '15px' }}
-          >
-            Scan Another
+        <div className="flex-col flex-1 gap-lg">
+          <div className="status-bar ok">
+            <IconCheck size={18} />
+            <span>Decryption successful. Multi-modal evidence verified.</span>
+          </div>
+
+          {/* 1. Clinical Firewall Status Card */}
+          {verdict && (
+            <div
+              className="card-elevated"
+              style={{
+                textAlign: 'center',
+                padding: 'var(--space-xl) var(--space-lg)',
+                border: `2px solid ${verdict.level === 'doctor' ? 'var(--alert)' : verdict.level === 'watch' ? 'var(--ev-moderate)' : 'var(--ev-high)'}`,
+                background: verdict.level === 'doctor' ? 'rgba(193, 68, 60, 0.08)' : verdict.level === 'watch' ? 'rgba(201, 162, 39, 0.08)' : 'rgba(62, 142, 90, 0.08)',
+                borderRadius: 'var(--radius-xl)'
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 'var(--space-sm)' }}>
+                <span className={`ev-chip ${verdict.level === 'doctor' ? 'alert' : verdict.level === 'watch' ? 'moderate' : 'high'}`}>
+                  {verdict.level === 'doctor' ? 'Clinical Review Recommended' : verdict.level === 'watch' ? 'Moderate Evidence' : 'High Evidence'}
+                </span>
+              </div>
+              <h3 style={{ fontSize: 26, color: 'var(--text-heading)', fontFamily: 'var(--font-heading)', margin: '6px 0' }}>
+                {verdict.label}
+              </h3>
+              {dateFormatted && (
+                <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 4 }}>
+                  Assessed on {dateFormatted}
+                </p>
+              )}
+            </div>
+          )}
+
+          <p style={{ fontSize: 13, color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.8px' }}>
+            Verified Clinical Observations
+          </p>
+
+          {/* 2. Face Screening Card */}
+          {face && (
+            <div className="card flex-col gap-sm">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                <IconFaceScan size={22} color="var(--primary)" />
+                <h4 style={{ fontSize: 17, color: 'var(--text-heading)' }}>Face Screening</h4>
+              </div>
+              <MetricCardRow
+                trustTier={face.trustTier || 'high'}
+                metrics={[
+                  { label: 'Eye Openness', value: ((face.earLeft + face.earRight) / 2).toFixed(2), unit: 'EAR' },
+                  { label: 'Facial Asymmetry', value: (face.facialAsymmetry || 0).toFixed(2) },
+                  { label: 'Mouth Rigidity', value: (face.mouthRigidity || 0).toFixed(4) }
+                ]}
+              />
+            </div>
+          )}
+
+          {/* 3. Finger Tapping (Motor) Card */}
+          {motor && (
+            <div className="card flex-col gap-sm">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                <IconFingerTap size={22} color="var(--primary)" />
+                <h4 style={{ fontSize: 17, color: 'var(--text-heading)' }}>Finger Tapping (Motor)</h4>
+              </div>
+              <MetricCardRow
+                trustTier={motor.trustTier || 'moderate'}
+                metrics={[
+                  { label: 'Taps Recorded', value: motor.features?.find((f: any) => f.id === 'tapCount')?.value ?? 0 },
+                  { label: 'Avg Tap Interval', value: (motor.features?.find((f: any) => f.id === 'meanITI')?.value ?? 0).toFixed(0), unit: 'ms' },
+                  {
+                    label: 'Rhythm Variability',
+                    value: (motor.features?.find((f: any) => f.id === 'cvITI')?.value ?? 0).toFixed(2),
+                    flag: motor.features?.find((f: any) => f.id === 'isBradykinesiaDetected')?.value === 1 || motor.features?.find((f: any) => f.id === 'isArrhythmokinesiaDetected')?.value === 1
+                  }
+                ]}
+              />
+            </div>
+          )}
+
+          {/* 4. Speech Screening Card */}
+          {speech && (
+            <div className="card flex-col gap-sm">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                <IconMicrophone size={22} color="var(--primary)" />
+                <h4 style={{ fontSize: 17, color: 'var(--text-heading)' }}>Speech Screening</h4>
+              </div>
+              <MetricCardRow
+                trustTier={speech.trustTier || 'moderate'}
+                metrics={[
+                  {
+                    label: 'Speech Clarity',
+                    value: ((speech.features?.find((f: any) => f.id === 'speechFraction')?.value ?? 0) * 100).toFixed(0),
+                    unit: '%'
+                  },
+                  {
+                    label: 'Pauses Detected',
+                    value: (speech.features?.find((f: any) => f.id === 'pauseFrequency')?.value ?? 0).toFixed(1)
+                  },
+                  {
+                    label: 'Volume Level',
+                    value: (speech.features?.find((f: any) => f.id === 'averageVolume')?.value ?? 0).toFixed(2),
+                    flag: speech.features?.find((f: any) => f.id === 'isHypophoniaDetected')?.value === 1
+                  }
+                ]}
+              />
+            </div>
+          )}
+
+          {/* 5. Gait Screening Card */}
+          {gait && (
+            <div className="card flex-col gap-sm">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                <IconWalking size={22} color="var(--primary)" />
+                <h4 style={{ fontSize: 17, color: 'var(--text-heading)' }}>Gait Screening</h4>
+              </div>
+              <MetricCardRow
+                trustTier={gait.trustTier || 'moderate'}
+                metrics={[
+                  {
+                    label: 'Steps/min (Cadence)',
+                    value: (gait.data?.features?.find((f: any) => f.id === 'cadence')?.value ?? 0).toFixed(0),
+                    flag: gait.data?.features?.find((f: any) => f.id === 'isAsymmetricalGait')?.value === 1
+                  },
+                  {
+                    label: 'Step Count',
+                    value: gait.data?.features?.find((f: any) => f.id === 'stepCount')?.value ?? 0
+                  },
+                  {
+                    label: 'Postural Sway',
+                    value: (gait.data?.features?.find((f: any) => f.id === 'posturalSway')?.value ?? 0).toFixed(2),
+                    flag: gait.data?.features?.find((f: any) => f.id === 'hasHighPosturalSway')?.value === 1
+                  }
+                ]}
+              />
+            </div>
+          )}
+
+          {/* 6. Cognitive Screening Card */}
+          {cognitive && (
+            <div className="card flex-col gap-sm">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                <IconBrain size={22} color="var(--primary)" />
+                <h4 style={{ fontSize: 17, color: 'var(--text-heading)' }}>Cognitive Screening</h4>
+              </div>
+              <MetricCardRow
+                trustTier={cognitive.trustTier || 'moderate'}
+                metrics={[
+                  {
+                    label: 'Error Rate',
+                    value: ((cognitive.features?.find((f: any) => f.id === 'errorRate')?.value ?? 0) * 100).toFixed(0),
+                    unit: '%',
+                    flag: cognitive.features?.find((f: any) => f.id === 'isCognitiveFatigueDetected')?.value === 1 || cognitive.features?.find((f: any) => f.id === 'isCognitiveImpairmentDetected')?.value === 1
+                  },
+                  {
+                    label: 'Reaction Time',
+                    value: (cognitive.features?.find((f: any) => f.id === 'meanReactionTime')?.value ?? 0).toFixed(0),
+                    unit: 'ms'
+                  },
+                  {
+                    label: 'Trials Completed',
+                    value: cognitive.features?.find((f: any) => f.id === 'tapCount')?.value ?? 10
+                  }
+                ]}
+              />
+            </div>
+          )}
+
+          {/* 7. Skin Tracker Card */}
+          {skin && (
+            <div className="card flex-col gap-sm">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                <IconSkin size={22} color="var(--primary)" />
+                <h4 style={{ fontSize: 17, color: 'var(--text-heading)' }}>Skin Tracker</h4>
+              </div>
+              <MetricCardRow
+                trustTier={skin.trustTier || 'insufficient'}
+                metrics={[
+                  {
+                    label: 'Detected Pattern',
+                    value: (skin.data?.features?.find((f: any) => f.id === 'notSkinDetected')?.value === 1)
+                      ? 'No Skin Detected'
+                      : (skin.data?.rawClassification?.className || 'Inconclusive'),
+                    flag: (skin.data?.features?.find((f: any) => f.id === 'notSkinDetected')?.value === 1) || skin.trustTier === 'insufficient'
+                  },
+                  {
+                    label: 'Confidence',
+                    value: Math.round((skin.data?.rawClassification?.confidence ?? (skin.confidenceScore ? skin.confidenceScore / 100 : 0)) * 100),
+                    unit: '%'
+                  }
+                ]}
+              />
+            </div>
+          )}
+
+          {/* 8. Medical Report OCR Card */}
+          {ocr && (
+            <div className="card flex-col gap-sm">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                <IconDocument size={22} color="var(--primary)" />
+                <h4 style={{ fontSize: 17, color: 'var(--text-heading)' }}>Medical Report OCR</h4>
+              </div>
+              <MetricCardRow
+                trustTier={ocr.ocrConfidence >= 65 ? 'high' : 'limited'}
+                metrics={[
+                  {
+                    label: 'OCR Confidence',
+                    value: Math.round(ocr.ocrConfidence ?? 0),
+                    unit: '%',
+                    flag: (ocr.ocrConfidence ?? 0) < 65
+                  },
+                  {
+                    label: 'Text Length',
+                    value: ocr.ocrRawText?.length ?? 0,
+                    unit: 'chars'
+                  }
+                ]}
+              />
+              {ocr.ocrRawText && (
+                <div
+                  style={{
+                    background: 'var(--bg)',
+                    padding: '10px 14px',
+                    borderRadius: 'var(--radius-sm)',
+                    border: '1px solid var(--border)',
+                    fontSize: 13,
+                    color: 'var(--text-body)',
+                    marginTop: 4,
+                    maxHeight: 120,
+                    overflowY: 'auto'
+                  }}
+                >
+                  <strong style={{ display: 'block', fontSize: 11, color: 'var(--text-muted)', marginBottom: 4, textTransform: 'uppercase' }}>
+                    Extracted Text:
+                  </strong>
+                  {ocr.ocrRawText}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 9. Collapsed Raw Debug Section */}
+          <details style={{ marginTop: 'var(--space-md)' }}>
+            <summary style={{ cursor: 'pointer', color: 'var(--text-muted)', fontSize: 14, fontWeight: 600 }}>
+              Raw Encrypted Payload (Debug)
+            </summary>
+            <div className="debug-json" style={{ marginTop: 8 }}>
+              {JSON.stringify(decryptedData, null, 2)}
+            </div>
+          </details>
+
+          {/* 10. Action Button */}
+          <button className="btn-secondary" onClick={handleReset} style={{ marginTop: 'var(--space-md)' }}>
+            <IconRefresh size={20} />
+            Scan Another QR
           </button>
         </div>
       )}
+
+      <style>{`@keyframes scanLine { 0% { top: 20%; } 50% { top: 80%; } 100% { top: 20%; } }`}</style>
     </div>
   );
 }
-
-
-

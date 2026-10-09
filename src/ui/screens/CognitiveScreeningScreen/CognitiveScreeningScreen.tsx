@@ -2,17 +2,28 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { CognitiveModule } from '../../../modules/cognitive/cognitiveModule';
 import { StorageRepository } from '../../../core/storageRepository';
 import { BaselineEngine } from '../../../core/baselineEngine';
+import { IconBrain, IconVolume, IconCheck, IconRefresh } from '../../components/Icons';
+import { MetricCardRow } from '../../components/MetricCard';
 
 const TOTAL_TRIALS = 10;
 const TIMEOUT_MS = 3000;
 const INTER_TRIAL_MS = 500;
 
-export function CognitiveScreeningScreen() {
+export function CognitiveScreeningScreen({ onProceed, isSequence }: { onProceed?: () => void; isSequence?: boolean } = {}) {
   const [testState, setTestState] = useState<'idle' | 'running' | 'done'>('idle');
   const [currentTrial, setCurrentTrial] = useState(0);
   const [currentColor, setCurrentColor] = useState<'BLUE' | 'ORANGE' | null>(null);
   const [results, setResults] = useState<any>(null);
   const [statusMsg, setStatusMsg] = useState('Color Match Task: Tap the button matching the square color as fast as possible.');
+
+  useEffect(() => {
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance("Touch the matching colour fast.");
+      utterance.rate = 0.9;
+      window.speechSynthesis.speak(utterance);
+    }
+  }, []);
 
   const trialsRef = useRef<any[]>([]);
   const trialStartTimeRef = useRef<number>(0);
@@ -159,68 +170,71 @@ export function CognitiveScreeningScreen() {
   }, []);
 
   return (
-    <div style={{ padding: '20px', maxWidth: '600px', margin: '0 auto', fontFamily: 'sans-serif', textAlign: 'center' }}>
-      <h2>Cognitive Screening</h2>
-      <p style={{ color: '#555', marginBottom: '20px', minHeight: '40px' }}>{statusMsg}</p>
-      
+    <div className="screen-container">
+      <div className="screen-header">
+        <div className="screen-icon-wrap"><IconBrain size={48} strokeWidth={1.5} /></div>
+        <h2 className="screen-title">Memory Test</h2>
+        <p className="screen-instruction">Touch the matching colour fast.</p>
+        <div className="audio-hint"><IconVolume size={16} color="var(--text-muted)" />Audio is playing</div>
+      </div>
+      <div className={`status-bar ${testState === 'done' ? 'ok' : testState === 'running' ? 'warn' : 'info'}`} style={{ marginBottom: 'var(--space-lg)' }}>{testState === 'done' && <IconCheck size={18} />}{testState === 'running' && <IconBrain size={18} />}<span>{statusMsg}</span></div>
       {testState === 'idle' && (
-        <button 
-          onClick={startGame}
-          style={{ padding: '15px 30px', background: '#0F6B66', color: 'white', border: 'none', borderRadius: '8px', fontSize: '20px', cursor: 'pointer' }}
-        >
-          START TEST
-        </button>
+        <div className="flex-col flex-1">
+          <div className="card flex-col gap-md" style={{ marginBottom: 'var(--space-lg)', textAlign: 'center', alignItems: 'center' }}>
+            <IconBrain size={40} color="var(--primary)" />
+            <p style={{ color: 'var(--text-body)', fontSize: 17, lineHeight: 1.6 }}>A coloured square will appear. Tap the matching colour button below as fast as you can.</p>
+          </div>
+          <div className="flex-center flex-1"><button className="btn-primary" onClick={startGame}><IconBrain size={22} />Start Test</button></div>
+        </div>
       )}
-
       {testState === 'running' && (
-        <div>
-          <div style={{ 
-            width: '200px', 
-            height: '200px', 
-            margin: '0 auto 30px auto', 
-            borderRadius: '16px',
-            background: currentColor === 'BLUE' ? '#1976D2' : currentColor === 'ORANGE' ? '#F57C00' : '#E0E0E0',
-            transition: currentColor ? 'none' : 'background 0.2s',
-            boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
-          }} />
-          
-          <div style={{ display: 'flex', justifyContent: 'center', gap: '20px' }}>
-            <button 
-              onPointerDown={() => handleTap('BLUE')}
-              disabled={!currentColor}
-              style={{ 
-                flex: 1, padding: '20px', background: '#1976D2', color: 'white', border: 'none', borderRadius: '8px', fontSize: '20px',
-                opacity: currentColor ? 1 : 0.5, cursor: currentColor ? 'pointer' : 'default', touchAction: 'none'
-              }}
-            >
-              BLUE
-            </button>
-            <button 
-              onPointerDown={() => handleTap('ORANGE')}
-              disabled={!currentColor}
-              style={{ 
-                flex: 1, padding: '20px', background: '#F57C00', color: 'white', border: 'none', borderRadius: '8px', fontSize: '20px',
-                opacity: currentColor ? 1 : 0.5, cursor: currentColor ? 'pointer' : 'default', touchAction: 'none'
-              }}
-            >
-              ORANGE
-            </button>
+        <div className="flex-col flex-1" style={{ justifyContent: 'space-between' }}>
+          <div style={{ width: '100%', aspectRatio: '1', maxWidth: 260, maxHeight: 260, margin: '0 auto', borderRadius: 'var(--radius-xl)', background: currentColor === 'BLUE' ? '#1565C0' : currentColor === 'ORANGE' ? '#E65100' : 'var(--border)', boxShadow: currentColor ? 'var(--shadow-lg)' : 'none', transition: 'background 0.05s' }} />
+          <div className="flex-row gap-md" style={{ paddingBottom: 'var(--space-lg)' }}>
+            <button onPointerDown={() => handleTap('BLUE')} disabled={!currentColor} style={{ flex: 1, height: 100, background: '#1565C0', border: 'none', borderRadius: 'var(--radius-xl)', opacity: currentColor ? 1 : 0.35, cursor: currentColor ? 'pointer' : 'default', touchAction: 'none', boxShadow: currentColor ? '0 6px 20px rgba(21,101,192,0.45)' : 'none', transition: 'opacity 0.15s' }} aria-label="Blue" />
+            <button onPointerDown={() => handleTap('ORANGE')} disabled={!currentColor} style={{ flex: 1, height: 100, background: '#E65100', border: 'none', borderRadius: 'var(--radius-xl)', opacity: currentColor ? 1 : 0.35, cursor: currentColor ? 'pointer' : 'default', touchAction: 'none', boxShadow: currentColor ? '0 6px 20px rgba(230,81,0,0.45)' : 'none', transition: 'opacity 0.15s' }} aria-label="Orange" />
           </div>
         </div>
       )}
-
       {testState === 'done' && results && (
-        <div style={{ textAlign: 'left' }}>
-          <div style={{ marginTop: '20px', padding: '15px', background: '#f5f5f5', borderRadius: '8px', fontSize: '12px', overflowX: 'auto' }}>
-            <h3>Analysis Results (JSON)</h3>
-            <pre>{JSON.stringify(results, null, 2)}</pre>
-          </div>
-          <button 
-            onClick={handleReset}
-            style={{ marginTop: '20px', padding: '10px 20px', background: '#0F6B66', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', width: '100%' }}
-          >
-            Run Test Again
-          </button>
+        <div className="flex-col flex-1 gap-lg">
+          <p style={{ fontSize: 13, color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.8px' }}>Analysis Result</p>
+          
+          <MetricCardRow
+            trustTier={results.trustTier}
+            metrics={[
+              { 
+                label: 'Error Rate', 
+                value: ((results.features?.find((f: any) => f.id === 'errorRate')?.value ?? 0) * 100).toFixed(0), 
+                unit: '%',
+                flag: (results.features?.find((f: any) => f.id === 'isCognitiveFatigueDetected')?.value === 1) || 
+                      (results.features?.find((f: any) => f.id === 'isCognitiveImpairmentDetected')?.value === 1)
+              },
+              { 
+                label: 'Reaction Time', 
+                value: (results.features?.find((f: any) => f.id === 'meanReactionTime')?.value ?? 0).toFixed(0), 
+                unit: 'ms' 
+              },
+              { 
+                label: 'Trials Completed', 
+                value: results.features?.find((f: any) => f.id === 'tapCount')?.value ?? TOTAL_TRIALS 
+              }
+            ]}
+          />
+
+          {onProceed && (
+            <div style={{ marginBottom: 'var(--space-md)' }}>
+              <button className="btn-primary" onClick={onProceed}>
+                {isSequence ? 'Finish Sequence & View Results →' : 'View Clinical Results →'}
+              </button>
+            </div>
+          )}
+
+          <details style={{ marginTop: 'auto' }}>
+            <summary style={{ cursor: 'pointer', color: 'var(--text-muted)', fontSize: 14, fontWeight: 600 }}>Raw Data (Debug)</summary>
+            <div className="debug-json" style={{ marginTop: 8 }}>{JSON.stringify(results, null, 2)}</div>
+          </details>
+          <div style={{ marginTop: 'var(--space-md)' }}><button className="btn-secondary" onClick={handleReset}><IconRefresh size={20} />Run Test Again</button></div>
         </div>
       )}
     </div>

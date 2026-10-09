@@ -21,40 +21,40 @@ export interface OverallVerdict {
 
 const MODULE_LABELS: Record<string, Record<VerdictLevel, string>> = {
   face: {
-    good: 'Eyes and face are moving well',
-    watch: 'Face shows a bit of stiffness',
-    doctor: 'Face needs a closer check',
-    insufficient: 'Could not read face clearly'
+    good: 'Facial movements and symmetry are steady',
+    watch: 'Mild facial stiffness or asymmetry noted — monitor trends',
+    doctor: 'Noticeable facial asymmetry — doctor consultation recommended',
+    insufficient: 'Face was not clearly visible to the camera'
   },
   motor: {
-    good: 'Hands are fast and steady',
-    watch: 'Hands are a bit slow',
-    doctor: 'Hands need a closer check',
-    insufficient: 'Not enough taps recorded'
+    good: 'Hand tapping rhythm and speed are steady',
+    watch: 'Slightly reduced tapping speed — monitor over time',
+    doctor: 'Irregular rhythm or slowing — doctor consultation recommended',
+    insufficient: 'Not enough taps recorded to evaluate'
   },
   speech: {
-    good: 'Talking is clear',
-    watch: 'Talking is a bit slow',
-    doctor: 'Talking needs a closer check',
-    insufficient: 'Could not hear speech clearly'
+    good: 'Speech clarity and cadence are steady',
+    watch: 'Mild pauses or low volume noted — monitor trends',
+    doctor: 'Frequent pauses or reduced volume — doctor consultation recommended',
+    insufficient: 'Audio was too quiet or unclear to evaluate'
   },
   cognitive: {
-    good: 'Memory and reaction are sharp',
-    watch: 'Memory and reaction are a bit slow',
-    doctor: 'Memory and reaction need a closer check',
-    insufficient: 'Not enough trials completed'
+    good: 'Reaction time and focus are sharp',
+    watch: 'Mild reaction delay — monitor over time',
+    doctor: 'Slower reaction time or elevated errors — doctor consultation recommended',
+    insufficient: 'Not enough trials completed to evaluate'
   },
   gait: {
-    good: 'Walking is steady',
-    watch: 'Walking is a bit shaky',
-    doctor: 'Walking needs a closer check',
-    insufficient: 'Could not read walking clearly'
+    good: 'Walking cadence and balance are steady',
+    watch: 'Mild gait hesitation or sway — monitor trends',
+    doctor: 'Gait asymmetry or increased sway — doctor consultation recommended',
+    insufficient: 'Movement sensors could not record steady walking'
   },
   skin: {
-    good: 'No visible skin concerns',
-    watch: 'Some skin change noted',
-    doctor: 'Skin needs a closer check',
-    insufficient: 'Could not read skin photo clearly'
+    good: 'No notable skin irregularities detected',
+    watch: 'Mild atypical skin pattern — monitor changes',
+    doctor: 'Unusual skin pattern detected — dermatologist review recommended',
+    insufficient: 'Skin photo was not clear enough to evaluate'
   }
 };
 
@@ -89,15 +89,15 @@ function combineVerdicts(moduleVerdicts: ModuleVerdict[]): { level: VerdictLevel
   for (const p of priority) {
     if (levels.includes(p)) {
       const labelMap: Record<VerdictLevel, string> = {
-        good: 'Face Looking Good',
-        watch: 'Face Needs Watching',
-        doctor: 'Face Needs Doctor',
-        insufficient: 'Not Enough Info'
+        good: 'All Screenings Look Steady',
+        watch: 'Monitor Trends Over Time',
+        doctor: 'Doctor Consultation Recommended',
+        insufficient: 'Assessment Incomplete'
       };
       return { level: p, label: labelMap[p] };
     }
   }
-  return { level: 'insufficient', label: 'Not Enough Info' };
+  return { level: 'insufficient', label: 'Assessment Incomplete' };
 }
 
 export async function computeClinicalFirewallVerdict(dateKey?: string): Promise<OverallVerdict> {

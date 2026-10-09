@@ -3,7 +3,8 @@ import { GaitModule } from '../../../modules/gait/gaitModule';
 import { StorageRepository } from '../../../core/storageRepository';
 // @ts-ignore
 import { analyzeGaitData } from '../../../ml_engines/gaitBiomarkers';
-
+import { IconWalking, IconAlertCircle, IconVolume, IconCheck } from '../../components/Icons';
+import { MetricCardRow } from '../../components/MetricCard';
 
 function computeAxisStats(readings: Array<{x: number, y: number, z: number}>) {
   if (readings.length === 0) return {};
@@ -19,11 +20,20 @@ function computeAxisStats(readings: Array<{x: number, y: number, z: number}>) {
   return stats;
 }
 
-export function GaitScreeningScreen() {
-  const [statusMsg, setStatusMsg] = useState('Gait tracking requires a mobile device. Hold your phone and walk normally for 10 seconds.');
+export function GaitScreeningScreen({ onProceed, isSequence }: { onProceed?: () => void; isSequence?: boolean } = {}) {
+  const [statusMsg, setStatusMsg] = useState('Hold your phone and walk normally for 10 seconds.');
   const [isProcessing, setIsProcessing] = useState(false);
   const [resultJson, setResultJson] = useState<any>(null);
   const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance("Walk ten steps holding the phone.");
+      utterance.rate = 0.9;
+      window.speechSynthesis.speak(utterance);
+    }
+  }, []);
   
   const readingsRef = useRef<Array<{x: number, y: number, z: number, timestamp: number}>>([]);
   const timerRef = useRef<any>(null);
@@ -33,13 +43,11 @@ export function GaitScreeningScreen() {
   useEffect(() => {
     if (typeof window !== 'undefined' && !('DeviceMotionEvent' in window)) {
       setHasSensor(false);
-      setStatusMsg('Gait tracking requires a mobile device with a motion sensor — this feature is not available on this device.');
+      setStatusMsg('Gait tracking requires a motion sensor, not available here.');
     }
   }, []);
 
   const handleMotion = (e: DeviceMotionEvent) => {
-    // Favor accelerationIncludingGravity as the ML engine automatically mean-centers to strip gravity.
-    // If not available, fallback to acceleration.
     const acc = e.accelerationIncludingGravity || e.acceleration;
     if (acc && acc.x !== null && acc.y !== null && acc.z !== null) {
       readingsRef.current.push({
@@ -54,7 +62,6 @@ export function GaitScreeningScreen() {
   const startTest = async () => {
     if (!hasSensor) return;
 
-    // Check for iOS 13+ permission API
     if (typeof (DeviceMotionEvent as any).requestPermission === 'function') {
       try {
         const permission = await (DeviceMotionEvent as any).requestPermission();
@@ -76,7 +83,6 @@ export function GaitScreeningScreen() {
 
     window.addEventListener('devicemotion', handleMotion);
 
-    // 10 second timer for collection
     let elapsed = 0;
     timerRef.current = setInterval(() => {
       elapsed += 1;
@@ -134,48 +140,83 @@ export function GaitScreeningScreen() {
   };
 
   return (
-    <div style={{ padding: '20px', maxWidth: '600px', margin: '0 auto', fontFamily: 'sans-serif' }}>
-      <h2>Gait Screening</h2>
-      
+    <div className="screen-container">
+      <div className="screen-header">
+        <div className="screen-icon-wrap"><IconWalking size={48} strokeWidth={1.5} /></div>
+        <h2 className="screen-title">Walk Test</h2>
+        <p className="screen-instruction">Walk 10 steps holding the phone.</p>
+        <div className="audio-hint"><IconVolume size={16} color="var(--text-muted)" />Audio is playing</div>
+      </div>
       {!hasSensor ? (
-        <div style={{ padding: '15px', background: '#ffebee', color: '#c62828', borderRadius: '8px', marginBottom: '20px' }}>
-          <strong>Error:</strong> {statusMsg}
+        <div className="card" style={{ border: '2px solid var(--alert)', background: 'var(--alert-light)', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 'var(--space-md)', padding: 'var(--space-xl)' }}>
+          <IconAlertCircle size={40} color="var(--alert)" />
+          <p style={{ color: 'var(--alert)', fontWeight: 600, fontSize: 18 }}>{statusMsg}</p>
         </div>
       ) : (
-        <>
-          {!isProcessing && !resultJson && hasSensor && (
-            <div style={{ padding: '15px', background: '#fff3e0', border: '1px solid #ffb74d', borderRadius: '8px', marginBottom: '20px' }}>
-              <h3 style={{ margin: '0 0 10px 0', color: '#e65100' }}>📱 Hold Your Phone Correctly</h3>
-              <ul style={{ margin: 0, paddingLeft: '20px', fontSize: '14px', color: '#555' }}>
-                <li style={{ marginBottom: '4px' }}>Hold the phone <strong>upright (portrait)</strong>, screen facing you</li>
-                <li style={{ marginBottom: '4px' }}>Hold it <strong>against your chest</strong>, steady, not swinging loosely</li>
-                <li style={{ marginBottom: '4px' }}>Walk at a <strong>normal, comfortable pace</strong> — not too fast, not too slow</li>
-                <li>Incorrect orientation (flat, tilted, in pocket) will produce inaccurate results</li>
+        <div className="flex-col flex-1 gap-lg">
+          {!isProcessing && !resultJson && (
+            <div className="card" style={{ borderLeft: '4px solid var(--primary)' }}>
+              <p style={{ fontSize: 13, color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: 'var(--space-sm)' }}>Before you start</p>
+              <ul style={{ margin: 0, paddingLeft: 'var(--space-lg)', color: 'var(--text-body)', fontSize: 17, lineHeight: 1.8 }}>
+                <li>Hold phone flat against your chest.</li>
+                <li>Walk at a normal, steady pace.</li>
               </ul>
             </div>
           )}
-          <div style={{ marginBottom: '20px', padding: '15px', background: '#e0f7fa', borderRadius: '8px' }}>
-            <p style={{ margin: '0 0 10px 0' }}>{statusMsg}</p>
+          <div className={`status-bar ${isProcessing ? 'warn' : 'info'}`}><IconWalking size={18} /><span>{statusMsg}</span></div>
+          <div className="flex-center" style={{ flex: 1, paddingBottom: 'var(--space-lg)' }}>
             {isProcessing ? (
-              <div style={{ width: '100%', background: '#ccc', height: '10px', borderRadius: '5px' }}>
-                <div style={{ width: `${(progress / 10) * 100}%`, background: '#0F6B66', height: '10px', borderRadius: '5px' }}></div>
+              <div style={{ width: 160, height: 160, borderRadius: '50%', background: 'var(--alert)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', animation: 'pulseAlert 2s ease-in-out infinite', boxShadow: '0 8px 32px rgba(193,68,60,0.35)', gap: 8 }}>
+                <IconWalking size={40} color="white" strokeWidth={1.25} />
+                <span style={{ color: 'white', fontSize: 28, fontWeight: 800 }}>{10 - progress}s</span>
               </div>
             ) : (
-              <button 
-                onClick={startTest}
-                style={{ width: '100%', padding: '10px', background: '#0F6B66', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '16px' }}
-              >
-                Start Walk Test
-              </button>
+              !resultJson && (
+                <button className="btn-primary" onClick={startTest} style={{ width: '100%' }}>
+                  <IconWalking size={22} />Start Walk Test
+                </button>
+              )
             )}
           </div>
-        </>
+        </div>
       )}
-
       {resultJson && (
-        <div style={{ padding: '15px', background: '#f5f5f5', borderRadius: '8px', fontSize: '12px', overflowX: 'auto' }}>
-          <h3 style={{ margin: '0 0 10px 0' }}>Gait Analysis Result</h3>
-          <pre>{JSON.stringify(resultJson, null, 2)}</pre>
+        <div className="flex-col gap-lg">
+          <div className="status-bar ok"><IconCheck size={18} /><span>{statusMsg}</span></div>
+          <p style={{ fontSize: 13, color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.8px' }}>Analysis Result</p>
+          
+          <MetricCardRow
+            trustTier={resultJson.trustTier || 'insufficient'}
+            metrics={[
+              { 
+                label: 'Steps/min (Cadence)', 
+                value: (resultJson.data?.features?.find((f: any) => f.id === 'cadence')?.value ?? 0).toFixed(0),
+                flag: resultJson.data?.features?.find((f: any) => f.id === 'isAsymmetricalGait')?.value === 1
+              },
+              { 
+                label: 'Step Count', 
+                value: resultJson.data?.features?.find((f: any) => f.id === 'stepCount')?.value ?? 0 
+              },
+              { 
+                label: 'Postural Sway', 
+                value: (resultJson.data?.features?.find((f: any) => f.id === 'posturalSway')?.value ?? 0).toFixed(2),
+                flag: resultJson.data?.features?.find((f: any) => f.id === 'hasHighPosturalSway')?.value === 1
+              }
+            ]}
+          />
+
+          {onProceed && (
+            <div style={{ marginBottom: 'var(--space-md)' }}>
+              <button className="btn-primary" onClick={onProceed}>
+                {isSequence ? 'Continue to Next Test →' : 'View Clinical Results →'}
+              </button>
+            </div>
+          )}
+
+          <details style={{ marginTop: 'var(--space-md)' }}>
+            <summary style={{ cursor: 'pointer', color: 'var(--text-muted)', fontSize: 14, fontWeight: 600 }}>Raw Data (Debug)</summary>
+            <div className="debug-json" style={{ marginTop: 8 }}>{JSON.stringify(resultJson, null, 2)}</div>
+          </details>
         </div>
       )}
     </div>

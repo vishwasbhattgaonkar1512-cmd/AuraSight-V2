@@ -2,13 +2,24 @@ import { useState, useRef, useEffect } from 'react';
 import { MotorModule } from '../../../modules/motor/motorModule';
 import { StorageRepository } from '../../../core/storageRepository';
 import { BaselineEngine } from '../../../core/baselineEngine';
+import { IconFingerTap, IconVolume, IconCheck, IconRefresh } from '../../components/Icons';
+import { MetricCardRow } from '../../components/MetricCard';
 
-export function MotorTappingScreen() {
+export function MotorTappingScreen({ onProceed, isSequence }: { onProceed?: () => void; isSequence?: boolean } = {}) {
   const [isCapturing, setIsCapturing] = useState(false);
   const [timeLeft, setTimeLeft] = useState(10);
   const [taps, setTaps] = useState<number>(0);
   const [results, setResults] = useState<any>(null);
   const [statusMsg, setStatusMsg] = useState('Tap the circle to begin the 10-second test.');
+
+  useEffect(() => {
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance("Tap the circle as fast as you can.");
+      utterance.rate = 0.9;
+      window.speechSynthesis.speak(utterance);
+    }
+  }, []);
 
   const captureDurationMs = 10000;
   const timestampsRef = useRef<number[]>([]);
@@ -126,47 +137,55 @@ export function MotorTappingScreen() {
   }, []);
 
   return (
-    <div style={{ padding: '20px', maxWidth: '600px', margin: '0 auto', fontFamily: 'sans-serif', textAlign: 'center' }}>
-      <h2>Motor Tapping Screening</h2>
-      <p style={{ color: '#555', marginBottom: '20px' }}>{statusMsg}</p>
-      
+    <div className="screen-container">
+      <div className="screen-header">
+        <div className="screen-icon-wrap"><IconFingerTap size={48} strokeWidth={1.5} /></div>
+        <h2 className="screen-title">Finger Tapping</h2>
+        <p className="screen-instruction">Tap the circle as fast as you can.</p>
+        <div className="audio-hint"><IconVolume size={16} color="var(--text-muted)" />Audio is playing</div>
+      </div>
       {!results ? (
-        <div>
-          <div style={{ marginBottom: '20px', fontSize: '24px', fontWeight: 'bold' }}>
-            Time Left: {timeLeft}s | Taps: {taps}
+        <div className="flex-col flex-1 gap-lg">
+          <div className="flex-row gap-md">
+            <div className="card flex-1 text-center" style={{ padding: 'var(--space-lg)' }}><p style={{ fontSize: 13, color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: 6 }}>Time Left</p><p style={{ fontSize: 36, fontWeight: 800, color: isCapturing ? 'var(--alert)' : 'var(--text-heading)', fontFamily: 'var(--font-heading)' }}>{timeLeft}s</p></div>
+            <div className="card flex-1 text-center" style={{ padding: 'var(--space-lg)' }}><p style={{ fontSize: 13, color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: 6 }}>Taps</p><p style={{ fontSize: 36, fontWeight: 800, color: 'var(--primary)', fontFamily: 'var(--font-heading)' }}>{taps}</p></div>
           </div>
-          
-          <button 
-            onPointerDown={handleTap}
-            style={{ 
-              width: '200px', 
-              height: '200px', 
-              borderRadius: '50%', 
-              background: isCapturing ? '#2e7d32' : '#0F6B66', 
-              color: 'white', 
-              border: 'none', 
-              fontSize: '24px', 
-              cursor: 'pointer',
-              boxShadow: '0 4px 8px rgba(0,0,0,0.2)',
-              userSelect: 'none',
-              touchAction: 'none'
-            }}
-          >
-            {isCapturing ? 'TAP!' : 'START'}
-          </button>
+          <div className={`status-bar ${isCapturing ? 'warn' : 'info'}`}><IconFingerTap size={18} /><span>{statusMsg}</span></div>
+          <div className="flex-center" style={{ flex: 1, paddingBottom: 'var(--space-lg)' }}>
+            <button onPointerDown={handleTap} style={{ width: 220, height: 220, borderRadius: '50%', background: isCapturing ? 'var(--secondary)' : 'var(--primary)', border: 'none', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, userSelect: 'none', touchAction: 'none', WebkitTapHighlightColor: 'transparent', boxShadow: isCapturing ? '0 8px 32px rgba(232,163,61,0.4)' : '0 8px 32px rgba(15,107,102,0.35)' }} aria-label={isCapturing ? 'Tap now' : 'Start tapping test'}><IconFingerTap size={44} color="white" strokeWidth={1.25} /><span style={{ color: 'white', fontSize: 20, fontWeight: 700 }}>{isCapturing ? 'TAP!' : 'START'}</span></button>
+          </div>
         </div>
       ) : (
-        <div style={{ textAlign: 'left' }}>
-          <div style={{ marginTop: '20px', padding: '15px', background: '#f5f5f5', borderRadius: '8px', fontSize: '12px', overflowX: 'auto' }}>
-            <h3>Analysis Results (JSON)</h3>
-            <pre>{JSON.stringify(results, null, 2)}</pre>
-          </div>
-          <button 
-            onClick={handleReset}
-            style={{ marginTop: '20px', padding: '10px 20px', background: '#0F6B66', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', width: '100%' }}
-          >
-            Run Test Again
-          </button>
+        <div className="flex-col flex-1 gap-lg">
+          <div className="status-bar ok"><IconCheck size={18} /><span>Analysis saved successfully.</span></div>
+          <p style={{ fontSize: 13, color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.8px' }}>Analysis Result</p>
+          
+          <MetricCardRow
+            trustTier={results.trustTier}
+            metrics={[
+              { label: 'Taps Recorded', value: results.features?.find((f: any) => f.id === 'tapCount')?.value ?? 0 },
+              { label: 'Avg Tap Interval', value: (results.features?.find((f: any) => f.id === 'meanITI')?.value ?? 0).toFixed(0), unit: 'ms' },
+              { 
+                label: 'Rhythm Variability', 
+                value: (results.features?.find((f: any) => f.id === 'cvITI')?.value ?? 0).toFixed(2),
+                flag: results.features?.find((f: any) => f.id === 'isBradykinesiaDetected')?.value === 1 || results.features?.find((f: any) => f.id === 'isArrhythmokinesiaDetected')?.value === 1
+              }
+            ]}
+          />
+
+          {onProceed && (
+            <div style={{ marginBottom: 'var(--space-md)' }}>
+              <button className="btn-primary" onClick={onProceed}>
+                {isSequence ? 'Continue to Next Test →' : 'View Clinical Results →'}
+              </button>
+            </div>
+          )}
+
+          <details style={{ marginTop: 'auto' }}>
+            <summary style={{ cursor: 'pointer', color: 'var(--text-muted)', fontSize: 14, fontWeight: 600 }}>Raw Data (Debug)</summary>
+            <div className="debug-json" style={{ marginTop: 8 }}>{JSON.stringify(results, null, 2)}</div>
+          </details>
+          <div style={{ marginTop: 'var(--space-md)' }}><button className="btn-secondary" onClick={handleReset}><IconRefresh size={20} />Run Test Again</button></div>
         </div>
       )}
     </div>

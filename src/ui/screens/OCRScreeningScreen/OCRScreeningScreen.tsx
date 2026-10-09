@@ -3,8 +3,10 @@ import { OcrModule } from '../../../modules/ocr/ocrModule';
 import { db } from '../../../db';
 // @ts-ignore
 import { extractMedicalReport } from '../../../ml_engines/medicalOCR';
+import { IconDocument, IconCheck, IconAlertCircle, IconRefresh } from '../../components/Icons';
+import { MetricCardRow } from '../../components/MetricCard';
 
-export function OCRScreeningScreen() {
+export function OCRScreeningScreen({ onProceed }: { onProceed?: () => void } = {}) {
   const [statusMsg, setStatusMsg] = useState('Upload or capture a medical document.');
   const [isProcessing, setIsProcessing] = useState(false);
   
@@ -77,76 +79,71 @@ export function OCRScreeningScreen() {
   };
 
   return (
-    <div style={{ padding: '20px', maxWidth: '600px', margin: '0 auto', fontFamily: 'sans-serif' }}>
-      <h2>Medical OCR</h2>
-      
-      <div style={{ marginBottom: '20px', padding: '15px', background: '#e0f7fa', borderRadius: '8px' }}>
-        <p style={{ margin: '0 0 10px 0', fontWeight: 'bold' }}>Select Document Image</p>
-        <input 
-          type="file" 
-          accept="image/*" 
-          capture="environment" 
-          onChange={handleFileChange}
-          disabled={isProcessing}
-          style={{ width: '100%' }}
-        />
+    <div className="screen-container">
+      <div className="screen-header">
+        <div className="screen-icon-wrap"><IconDocument size={48} strokeWidth={1.5} /></div>
+        <h2 className="screen-title">Medical Report</h2>
+        <p className="screen-instruction">Take a photo of any old medical paper.</p>
       </div>
-
-      <div style={{ marginBottom: '20px', color: statusMsg.includes('REJECTED') || statusMsg.includes('Error') ? 'red' : '#333' }}>
-        <strong>Status:</strong> {statusMsg}
-      </div>
-
-      {isProcessing && <div style={{ marginBottom: '20px', fontStyle: 'italic' }}>Loading Tesseract engine and parsing...</div>}
-
+      <div className={`status-bar ${statusMsg.includes('REJECTED') || statusMsg.includes('Error') ? 'error' : isVerified ? 'ok' : 'info'}`} style={{ marginBottom: 'var(--space-lg)' }}>{(statusMsg.includes('Error') || statusMsg.includes('REJECTED')) && <IconAlertCircle size={18} />}{isVerified && <IconCheck size={18} />}<span>{statusMsg}</span></div>
+      {!isVerified && (
+        <label style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 'var(--space-md)', padding: 'var(--space-xl)', background: isProcessing ? 'var(--primary-light)' : 'var(--bg-card)', border: `2px dashed ${isProcessing ? 'var(--primary)' : 'var(--border-strong)'}`, borderRadius: 'var(--radius-xl)', cursor: isProcessing ? 'default' : 'pointer', marginBottom: 'var(--space-lg)', minHeight: 160 }}>
+          {isProcessing ? <><div style={{ width: 40, height: 40, border: '3px solid var(--primary)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} /><span style={{ color: 'var(--primary)', fontWeight: 600, fontSize: 17 }}>Reading document...</span></> : <><IconDocument size={40} color="var(--text-muted)" strokeWidth={1.25} /><span style={{ color: 'var(--text-body)', fontWeight: 600, fontSize: 18 }}>Tap to take photo or upload</span><span style={{ color: 'var(--text-muted)', fontSize: 14 }}>JPG, PNG or PDF</span></>}
+          <input type="file" accept="image/*" capture="environment" onChange={handleFileChange} disabled={isProcessing} style={{ display: 'none' }} />
+        </label>
+      )}
       {confidence !== null && !isVerified && (
-        <div style={{ padding: '15px', background: '#fff9c4', borderRadius: '8px', marginBottom: '20px' }}>
-          <h3 style={{ margin: '0 0 10px 0' }}>Human Verification Required</h3>
-          
-          <div style={{ marginBottom: '15px', display: 'flex', justifyContent: 'space-between' }}>
-            <span><strong>Confidence:</strong> {confidence.toFixed(1)}%</span>
-            {confidence < 65 && (
-               <span style={{ color: 'red', fontWeight: 'bold' }}>Low confidence - please review carefully</span>
-            )}
+        <div className="card flex-col gap-md">
+          <div className="flex-row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+            <h4 style={{ color: 'var(--text-heading)' }}>Review &amp; Verify</h4>
+            <span className={`ev-chip ${confidence >= 65 ? 'high' : 'limited'}`}>{confidence.toFixed(0)}% confidence</span>
           </div>
-          
-          <p style={{ margin: '0 0 10px 0', fontSize: '14px', color: '#555' }}>
-            Please review and correct this text before saving. AI transcription may contain errors.
-          </p>
-          
-          <textarea 
-            value={rawText}
-            onChange={(e) => setRawText(e.target.value)}
-            style={{ width: '100%', height: '300px', padding: '10px', boxSizing: 'border-box', fontFamily: 'monospace', marginBottom: '15px' }}
-          />
-          
-          <button 
-            onClick={handleConfirm}
-            disabled={isProcessing || rawText.trim() === ''}
-            style={{ padding: '10px 20px', background: '#0F6B66', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', width: '100%', fontSize: '16px' }}
-          >
-            Confirm & Save Document
-          </button>
+          {confidence < 65 && (<div className="status-bar warn"><IconAlertCircle size={18} /><span>Photo not clear. Type the important words or skip.</span></div>)}
+          <p style={{ fontSize: 14, color: 'var(--text-muted)', lineHeight: 1.5 }}>Review and correct this text before saving.</p>
+          <textarea value={rawText} onChange={(e) => setRawText(e.target.value)} className="input-field" style={{ minHeight: 240 }} />
+          <button className="btn-primary" onClick={handleConfirm} disabled={isProcessing || rawText.trim() === ''}><IconCheck size={22} />Confirm &amp; Save Document</button>
         </div>
       )}
-
       {isVerified && savedResult && (
-        <div style={{ textAlign: 'left', marginTop: '20px', padding: '15px', background: '#f5f5f5', borderRadius: '8px', fontSize: '12px', overflowX: 'auto' }}>
-          <h3>Verified Document Saved</h3>
-          <pre>{JSON.stringify(savedResult, null, 2)}</pre>
-          <button 
-            onClick={() => {
-              setConfidence(null);
-              setRawText('');
-              setIsVerified(false);
-              setSavedResult(null);
-              setStatusMsg('Upload or capture a medical document.');
-            }}
-            style={{ marginTop: '20px', padding: '10px 20px', background: '#0F6B66', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', width: '100%' }}
-          >
-            Scan Another Document
-          </button>
+        <div className="flex-col flex-1 gap-lg">
+          <div className="status-bar ok"><IconCheck size={18} /><span>Document saved and verified.</span></div>
+          <p style={{ fontSize: 13, color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.8px' }}>Verified Document</p>
+          
+          <MetricCardRow
+            trustTier={savedResult.trust?.tier || (savedResult.ocrConfidence >= 65 ? 'high' : 'limited')}
+            metrics={[
+              { 
+                label: 'OCR Confidence', 
+                value: Math.round(savedResult.ocrConfidence ?? 0), 
+                unit: '%',
+                flag: (savedResult.ocrConfidence ?? 0) < 65
+              },
+              { 
+                label: 'Text Length', 
+                value: savedResult.ocrRawText?.length ?? 0, 
+                unit: 'chars' 
+              }
+            ]}
+          />
+
+          {onProceed && (
+            <div style={{ marginTop: 'var(--space-md)' }}>
+              <button className="btn-primary" onClick={onProceed}>
+                View Clinical Results →
+              </button>
+            </div>
+          )}
+
+          <details style={{ marginTop: 'auto' }}>
+            <summary style={{ cursor: 'pointer', color: 'var(--text-muted)', fontSize: 14, fontWeight: 600 }}>Raw Data (Debug)</summary>
+            <div className="debug-json" style={{ marginTop: 8 }}>{JSON.stringify(savedResult, null, 2)}</div>
+          </details>
+          <div style={{ marginTop: 'var(--space-md)' }}>
+            <button className="btn-secondary" onClick={() => { setConfidence(null); setRawText(''); setIsVerified(false); setSavedResult(null); setStatusMsg('Upload or capture a medical document.'); }}><IconRefresh size={20} />Scan Another Document</button>
+          </div>
         </div>
       )}
+      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
     </div>
   );
 }

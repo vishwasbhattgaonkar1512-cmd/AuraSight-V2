@@ -3,6 +3,8 @@ import { SkinModule } from '../../../modules/skin/skinModule';
 import { StorageRepository } from '../../../core/storageRepository';
 // @ts-ignore
 import { analyzeSkin, warmUpSkinModel } from '../../../ml_engines/skinGraphEngine';
+import { IconSkin, IconCamera, IconCheck, IconAlertCircle } from '../../components/Icons';
+import { MetricCardRow } from '../../components/MetricCard';
 
 
 
@@ -26,7 +28,7 @@ function estimateSkinLikePixelRatio(canvas: HTMLCanvasElement): number {
   return skinLikeCount / (totalPixels / 4);
 }
 
-export function SkinScreeningScreen() {
+export function SkinScreeningScreen({ onProceed }: { onProceed?: () => void } = {}) {
   const [statusMsg, setStatusMsg] = useState('Upload or capture a skin photo.');
   const [isProcessing, setIsProcessing] = useState(false);
   const [resultJson, setResultJson] = useState<any>(null);
@@ -66,7 +68,7 @@ export function SkinScreeningScreen() {
         ctx.drawImage(img, 0, 0, c.width, c.height);
         const ratio = estimateSkinLikePixelRatio(c);
         if (ratio < 0.15) { // Provisional threshold
-          const errMsg = "📷 No skin detected in this photo — please retake a clear photo of the skin area you want to check.";
+          const errMsg = "No skin detected in this photo - please retake a clear photo of the skin area you want to check.";
           setStatusMsg(errMsg);
           
           const resultDoc = {
@@ -134,43 +136,60 @@ export function SkinScreeningScreen() {
   };
 
   return (
-    <div style={{ padding: '20px', maxWidth: '600px', margin: '0 auto', fontFamily: 'sans-serif' }}>
-      <h2>Skin Tracker</h2>
-      
-      <div style={{ padding: '15px', background: '#ffebee', border: '1px solid #ffcdd2', borderRadius: '8px', marginBottom: '20px' }}>
-        <h3 style={{ margin: '0 0 10px 0', color: '#c62828', textAlign: 'center' }}>
-          ⚠️ Visual change tracking only — not a diagnosis
-        </h3>
+    <div className="screen-container">
+      <div className="screen-header">
+        <div className="screen-icon-wrap"><IconSkin size={48} strokeWidth={1.5} /></div>
+        <h2 className="screen-title">Skin Tracker</h2>
+        <p className="screen-instruction">This is visual tracking only.</p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '5px 14px', background: 'var(--ev-limited-bg)', borderRadius: 'var(--radius-full)', fontSize: 13, fontWeight: 700, color: 'var(--ev-limited)' }}><IconAlertCircle size={14} color="var(--ev-limited)" />Not a medical test</div>
       </div>
-      
-      <div style={{ marginBottom: '20px', padding: '15px', background: '#e0f7fa', borderRadius: '8px' }}>
-        <p style={{ margin: '0 0 10px 0', fontWeight: 'bold' }}>Select Skin Photo</p>
-        <input 
-          type="file" 
-          accept="image/*" 
-          capture="environment" 
-          onChange={handleFileChange}
-          disabled={isProcessing}
-          style={{ width: '100%' }}
-        />
-      </div>
-
-      <div style={{ marginBottom: '20px', color: statusMsg.includes('Error') ? 'red' : '#333' }}>
-        <strong>Status:</strong> {statusMsg}
-      </div>
-      
-      {imagePreview && (
-        <div style={{ marginBottom: '20px' }}>
-          <img src={imagePreview} alt="Preview" style={{ maxWidth: '100%', maxHeight: '300px', borderRadius: '8px' }} />
-        </div>
-      )}
-
+      <div className={`status-bar ${statusMsg.includes('Error') || statusMsg.includes('No skin') ? 'error' : isProcessing ? 'info' : resultJson ? 'ok' : 'info'}`} style={{ marginBottom: 'var(--space-lg)' }}>{(statusMsg.includes('Error') || statusMsg.includes('No skin')) && <IconAlertCircle size={18} />}{resultJson && !statusMsg.includes('Error') && <IconCheck size={18} />}<span>{statusMsg}</span></div>
+      {imagePreview && (<div style={{ marginBottom: 'var(--space-lg)', borderRadius: 'var(--radius-xl)', overflow: 'hidden', border: '2px solid var(--border)', boxShadow: 'var(--shadow-md)' }}><img src={imagePreview} alt="Skin photo preview" style={{ width: '100%', maxHeight: 280, objectFit: 'cover', display: 'block' }} /></div>)}
+      <label style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 'var(--space-md)', padding: 'var(--space-xl)', background: isProcessing ? 'var(--primary-light)' : 'var(--bg-card)', border: `2px dashed ${isProcessing ? 'var(--primary)' : 'var(--border-strong)'}`, borderRadius: 'var(--radius-xl)', cursor: isProcessing ? 'default' : 'pointer', marginBottom: 'var(--space-lg)', minHeight: 140 }}>
+        {isProcessing ? <><div style={{ width: 36, height: 36, border: '3px solid var(--primary)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} /><span style={{ color: 'var(--primary)', fontWeight: 600, fontSize: 17 }}>Analysing skin...</span></> : <><IconCamera size={40} color="var(--text-muted)" strokeWidth={1.25} /><span style={{ color: 'var(--text-body)', fontWeight: 600, fontSize: 18 }}>Take skin photo</span></>}
+        <input type="file" accept="image/*" capture="environment" onChange={handleFileChange} disabled={isProcessing} style={{ display: 'none' }} />
+      </label>
       {resultJson && (
-        <div style={{ padding: '15px', background: '#f5f5f5', borderRadius: '8px', fontSize: '12px', overflowX: 'auto' }}>
-          <h3 style={{ margin: '0 0 10px 0' }}>Raw Classification Result JSON</h3>
-          <pre>{JSON.stringify(resultJson, null, 2)}</pre>
+        <div className="flex-col gap-lg">
+          <p style={{ fontSize: 13, color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.8px' }}>Classification Result</p>
+          
+          <MetricCardRow
+            trustTier={resultJson.trustTier || 'insufficient'}
+            metrics={[
+              { 
+                label: 'Detected Pattern', 
+                value: (resultJson.data?.features?.find((f: any) => f.id === 'notSkinDetected')?.value === 1) 
+                  ? 'No Skin Detected' 
+                  : (resultJson.data?.rawClassification?.className || 'Inconclusive'),
+                flag: (resultJson.data?.features?.find((f: any) => f.id === 'notSkinDetected')?.value === 1) || 
+                      (resultJson.trustTier === 'insufficient') || (resultJson.trustTier === 'limited')
+              },
+              { 
+                label: 'Confidence', 
+                value: (resultJson.data?.features?.find((f: any) => f.id === 'notSkinDetected')?.value === 1)
+                  ? 0
+                  : Math.round((resultJson.data?.rawClassification?.confidence ?? (resultJson.confidenceScore ? resultJson.confidenceScore / 100 : 0)) * 100), 
+                unit: '%',
+                flag: (resultJson.trustTier === 'insufficient')
+              }
+            ]}
+          />
+
+          {onProceed && (
+            <div style={{ marginTop: 'var(--space-md)' }}>
+              <button className="btn-primary" onClick={onProceed}>
+                View Clinical Results →
+              </button>
+            </div>
+          )}
+
+          <details style={{ marginTop: 'var(--space-md)' }}>
+            <summary style={{ cursor: 'pointer', color: 'var(--text-muted)', fontSize: 14, fontWeight: 600 }}>Raw Data (Debug)</summary>
+            <div className="debug-json" style={{ marginTop: 8 }}>{JSON.stringify(resultJson, null, 2)}</div>
+          </details>
         </div>
       )}
+      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
     </div>
   );
 }

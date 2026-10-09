@@ -1,39 +1,50 @@
 import { useState, useEffect } from 'react';
 import { computeClinicalFirewallVerdict } from '../../../core/clinicalFirewall';
 import type { OverallVerdict, VerdictLevel } from '../../../core/clinicalFirewall';
+import { IconCheck, IconWarning, IconHospital, IconUnknown, IconVolume, IconFace, IconMotor, IconSpeech, IconGait, IconCognitive, IconOCR, IconSkin, IconQrCode, IconChevronLeft } from '../../components/Icons';
 
-const VERDICT_STYLE: Record<VerdictLevel, { color: string; bg: string; emoji: string; overallText: string }> = {
-  good: { color: '#2e7d32', bg: '#e8f5e9', emoji: '😊', overallText: 'Face Looking Good' },
-  watch: { color: '#f57f17', bg: '#fff9c4', emoji: '😐', overallText: 'Face Needs Watching' },
-  doctor: { color: '#e65100', bg: '#ffe0b2', emoji: '😟', overallText: 'Face Needs Doctor' },
-  insufficient: { color: '#616161', bg: '#f5f5f5', emoji: '😶', overallText: 'Not Enough Info' }
+const VERDICT_STYLE: Record<VerdictLevel, { color: string; bg: string; icon: React.FC<any>; overallText: string; tierText: string }> = {
+  good: { color: 'var(--evidence-high)', bg: 'rgba(62, 142, 90, 0.1)', icon: IconCheck, overallText: 'All Screenings Look Steady', tierText: 'High Confidence' },
+  watch: { color: 'var(--evidence-moderate)', bg: 'rgba(201, 162, 39, 0.1)', icon: IconWarning, overallText: 'Monitor Trends Over Time', tierText: 'Moderate Evidence' },
+  doctor: { color: 'var(--alert)', bg: 'rgba(193, 68, 60, 0.1)', icon: IconHospital, overallText: 'Doctor Consultation Recommended', tierText: 'Action Recommended' },
+  insufficient: { color: 'var(--evidence-insufficient)', bg: 'rgba(107, 114, 128, 0.1)', icon: IconUnknown, overallText: 'Assessment Incomplete', tierText: 'Insufficient Data' }
 };
 
-const MODULE_ICONS: Record<string, string> = {
-  face: '👁️',
-  motor: '🤚',
-  speech: '🗣️',
-  cognitive: '🧠',
-  gait: '🚶',
-  skin: '🩹'
+const MODULE_ICONS: Record<string, React.FC<any>> = {
+  face: IconFace,
+  motor: IconMotor,
+  speech: IconSpeech,
+  cognitive: IconCognitive,
+  gait: IconGait,
+  skin: IconSkin
 };
 
-export function ResultsScreen({ onNavigateToShareQR }: { onNavigateToShareQR: () => void }) {
+export function ResultsScreen({ 
+  onNavigateToShareQR, 
+  dateKey, 
+  onBackToHistory 
+}: { 
+  onNavigateToShareQR: () => void; 
+  dateKey?: string; 
+  onBackToHistory?: () => void; 
+}) {
   const [verdict, setVerdict] = useState<OverallVerdict | null>(null);
   const [loading, setLoading] = useState(true);
   const [animateIn, setAnimateIn] = useState(false);
 
   useEffect(() => {
     async function load() {
+      setLoading(true);
       const today = new Date();
-      const dateKey = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
-      const result = await computeClinicalFirewallVerdict(dateKey);
+      const defaultDateKey = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
+      const targetKey = dateKey || defaultDateKey;
+      const result = await computeClinicalFirewallVerdict(targetKey);
       setVerdict(result);
       setLoading(false);
       requestAnimationFrame(() => setAnimateIn(true));
     }
     load();
-  }, []);
+  }, [dateKey]);
 
   const speak = (text: string) => {
     if ('speechSynthesis' in window) {
@@ -45,97 +56,91 @@ export function ResultsScreen({ onNavigateToShareQR }: { onNavigateToShareQR: ()
   };
 
   if (loading || !verdict) {
-    return <div style={{ padding: '40px', textAlign: 'center', fontSize: '18px' }}>Loading today's results...</div>;
+    return <div className="screen-container flex-center" style={{ fontSize: '24px', fontWeight: 600 }}>Checking all results...</div>;
   }
 
   const style = VERDICT_STYLE[verdict.level];
+  const HeroIcon = style.icon;
+  const displayOverallText = verdict.label || style.overallText;
 
   return (
-    <div style={{ padding: '20px', maxWidth: '500px', margin: '0 auto', fontFamily: 'sans-serif' }}>
-      {/* BIG FACE SECTION */}
+    <div className="screen-container">
+      {dateKey && onBackToHistory && (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 'var(--space-md)' }}>
+          <button className="btn-ghost" onClick={onBackToHistory} style={{ padding: '4px 8px', gap: '4px' }}>
+            <IconChevronLeft size={18} /> Back to History
+          </button>
+          <span style={{ fontSize: 13, color: 'var(--text-muted)', fontWeight: 600 }}>Session: {dateKey}</span>
+        </div>
+      )}
+      
+      {/* EVIDENCE TIER CHIP */}
+      <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 'var(--space-lg)' }}>
+        <div className={`ev-chip ${verdict.level === 'good' ? 'high' : verdict.level === 'watch' ? 'moderate' : verdict.level === 'doctor' ? 'alert' : 'insufficient'}`}>
+          {style.tierText}
+        </div>
+      </div>
+
+      {/* BIG HERO SECTION */}
       <div
-        onClick={() => speak(style.overallText)}
+        className="result-hero"
+        onClick={() => speak(displayOverallText)}
         style={{
-          textAlign: 'center',
-          padding: '30px 20px',
           background: style.bg,
-          borderRadius: '24px',
-          marginBottom: '24px',
-          cursor: 'pointer',
+          border: `2px solid ${style.color}`,
           transform: animateIn ? 'scale(1)' : 'scale(0.85)',
           opacity: animateIn ? 1 : 0,
-          transition: 'transform 0.3s ease-out, opacity 0.3s ease-out'
         }}
       >
-        <div style={{ fontSize: '120px', lineHeight: 1 }}>{style.emoji}</div>
-        <div style={{ fontSize: '32px', fontWeight: 'bold', color: style.color, marginTop: '12px' }}>
-          {style.overallText}
+        <div style={{ marginBottom: 'var(--space-md)' }}>
+          <HeroIcon size={80} color={style.color} />
         </div>
-        <div style={{ fontSize: '14px', color: '#888', marginTop: '8px' }}>🔊 Tap to hear this</div>
+        <div style={{ fontSize: '28px', fontFamily: 'var(--font-heading)', fontWeight: 'bold', color: 'var(--text-heading)', textAlign: 'center', lineHeight: 1.3, padding: '0 var(--space-md)' }}>
+          {displayOverallText}
+        </div>
+        <div style={{ fontSize: '15px', color: 'var(--text-muted)', marginTop: 'var(--space-sm)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontWeight: 600 }}>
+          <IconVolume size={16} /> Tap to hear summary
+        </div>
       </div>
 
       {/* MODULE CARDS */}
       {verdict.moduleVerdicts.length > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '24px' }}>
-          {verdict.moduleVerdicts.map((mv, i) => {
+        <div className="flex-col gap-md stagger" style={{ marginBottom: 'var(--space-xl)' }}>
+          {verdict.moduleVerdicts.map((mv) => {
             const cardStyle = VERDICT_STYLE[mv.verdict];
+            const ModIcon = MODULE_ICONS[mv.moduleId] || IconOCR;
             return (
               <div
+                className="module-card"
                 key={mv.moduleId}
                 onClick={() => speak(mv.label)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  padding: '16px',
-                  background: '#fff',
-                  border: '1px solid #eee',
-                  borderRadius: '16px',
-                  borderBottom: `6px solid ${cardStyle.color}`,
-                  cursor: 'pointer',
-                  animation: `pulseIn 0.3s ease-out ${i * 0.08}s both`
-                }}
+                style={{ borderLeft: `8px solid ${cardStyle.color}` }}
               >
-                <div style={{ fontSize: '40px', marginRight: '16px' }}>
-                  {MODULE_ICONS[mv.moduleId] || '📋'}
-                </div>
-                <div style={{ fontSize: '18px', fontWeight: 500, flex: 1 }}>
+                <ModIcon size={32} color={cardStyle.color} style={{ marginRight: '20px' }} />
+                <div style={{ fontSize: '18px', fontWeight: 600, flex: 1, color: 'var(--text-body)' }}>
                   {mv.label}
                 </div>
-                <div style={{ fontSize: '24px' }}>🔊</div>
+                <IconVolume size={20} color="var(--text-muted)" style={{ opacity: 0.6 }} />
               </div>
             );
           })}
         </div>
       )}
 
-      {/* DOCTOR CTA — only if orange */}
-      {verdict.level === 'doctor' && (
-        <button
-          onClick={onNavigateToShareQR}
-          style={{
-            width: '100%', padding: '18px', fontSize: '20px', fontWeight: 'bold',
-            background: '#e65100', color: 'white', border: 'none', borderRadius: '16px',
-            marginBottom: '20px', cursor: 'pointer'
-          }}
-        >
-          Show This to Doctor
-        </button>
-      )}
+      {/* DOCTOR CTA */}
+      <button
+        onClick={onNavigateToShareQR}
+        className={verdict.level === 'doctor' ? 'btn-alert' : 'btn-primary'}
+        style={{ marginBottom: 'var(--space-lg)', marginTop: 'auto' }}
+      >
+        <IconQrCode size={22} color="white" />
+        {verdict.level === 'doctor' ? 'Share Report with Doctor via QR' : 'Generate Health Passport QR'}
+      </button>
 
       {/* FIXED SAFETY DISCLAIMER */}
-      <div style={{
-        background: '#eeeeee', padding: '16px', borderRadius: '12px',
-        textAlign: 'center', fontSize: '15px', color: '#555', fontWeight: 500
-      }}>
-        This is only a first look. Show it to a real doctor.
+      <div className="disclaimer">
+        AuraSight provides preliminary neurological and physical wellness screening, not a definitive medical diagnosis. Please consult a qualified healthcare provider for clinical evaluation.
       </div>
-
-      <style>{`
-        @keyframes pulseIn {
-          0% { opacity: 0; transform: translateY(8px); }
-          100% { opacity: 1; transform: translateY(0); }
-        }
-      `}</style>
     </div>
   );
 }
