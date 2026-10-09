@@ -163,8 +163,10 @@ async function analyzeCognitiveTask(trials) {
 }
 
 // Export for ES-module / bundler environments; also attach to window for classic scripts
-if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { analyzeCognitiveTask, THRESHOLDS };
-} else if (typeof window !== 'undefined') {
+if (typeof window !== 'undefined') {
   window.cognitiveBiomarkers = { analyzeCognitiveTask, THRESHOLDS };
 }
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { analyzeCognitiveTask, THRESHOLDS };
+}
+export { analyzeCognitiveTask, THRESHOLDS };
