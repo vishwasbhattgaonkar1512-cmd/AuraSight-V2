@@ -39,7 +39,7 @@ export class QRPassport {
     const zipped = await gzip(raw);
     const plaintext = zipped && zipped.length < raw.length ? zipped : raw;
     const ciphertext = await crypto.subtle.encrypt(
-      { name: 'AES-GCM', iv }, key, plaintext
+      { name: 'AES-GCM', iv }, key, plaintext as any
     );
     // Pack salt + iv + ciphertext into one base64 string
     const combined = new Uint8Array(salt.length + iv.length + ciphertext.byteLength);
@@ -68,7 +68,7 @@ export class QRPassport {
       { name: 'AES-GCM', iv }, key, ciphertext
     );
     let bytes = new Uint8Array(plaintext);
-    if (bytes[0] === 0x1f && bytes[1] === 0x8b) bytes = await gunzip(bytes);
+    if (bytes[0] === 0x1f && bytes[1] === 0x8b) bytes = await gunzip(bytes) as any;
     return JSON.parse(new TextDecoder().decode(bytes));
   }
 
